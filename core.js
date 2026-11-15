@@ -2,7 +2,7 @@ import {rad,median,sd,mean,faceRotation,headInclination,measureIris} from './geo
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.2.0';
+const APP_VERSION='vection-0.4.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -16,7 +16,14 @@ const state={running:false,starting:false,stream:null,worker:null,detector:null,
   imageSize:null,timer:null,storageOK:true,saveBusy:false,saveTask:null,recordStarting:false,awaitingNext:false,archives:new Map(),lastCheckpoint:0,saved:{frames:0,motion:0,orientation:0,events:0},chunk:1};
 
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
-function event(type,detail={}){if(state.recording)state.session.events.push({t:performance.now(),type,...detail});}
+// CVAカメラの wall_ms と同じ式：記録開始時の Date.now() に、performance.now() の経過を足す。
+function wallMs(t){const c=state.session?.meta.clock;return c?Math.round((c.dateNowMs+(t-c.perfNowMs))*1000)/1000:null;}
+function event(type,detail={}){if(state.recording){const t=performance.now();state.session.events.push({t,wall_ms:wallMs(t),type,...detail});}}
+const clean=(v,n)=>String(v??'').trim().replace(/[^A-Za-z0-9_-]/g,'').slice(0,n);
+function subjectInfo(){
+  const g=id=>document.getElementById(id)?.value??'';
+  return {id:clean(g('subjectId'),16),condition:clean(g('subjectCondition'),16),run:clean(g('runLabel'),16),memo:String(g('subjectMemo')).slice(0,200)};
+}
 function config(){return {hfov:Number($('hfov').value),irisMm:Number($('irisMm').value),...modelConfig()};}
 // Filled after the user agrees to a specific provisional-CVA model.
 function modelConfig(){return {cvaModel:'pending',cvaBaselineDeg:null};}
@@ -170,7 +177,7 @@ function consume(result,p){
   const z=irisValid?(state.calibration?state.calibration.k/iris.p:f*cfg.irisMm/iris.p/10):null;
   const ratio=irisValid&&state.baseline?state.baseline.irisPx/iris.p*100:null;
   const delta=head!==null&&state.baseline?.head!==null&&state.baseline?.head!==undefined?head-state.baseline.head:null;
-  const row={t:p.t,processedAt:now,videoTime:p.videoTime,inferenceMs:result.inferenceMs,deliveryMs:now-p.t,
+  const row={t:p.t,wall_ms:wallMs(p.t),processedAt:now,videoTime:p.videoTime,inferenceMs:result.inferenceMs,deliveryMs:now-p.t,
     width:canvas.width,height:canvas.height,screenAngle:p.angle,faceDetected:!!pose,faceValid,irisValid,imuValid:fresh&&portraitFrame,
     orientationReceivedAt:p.o?.t??null,orientationEventTimestamp:p.o?.eventTimestamp??null,imuAgeMs:age,
     alpha:p.o?.alpha??null,beta:p.o?.beta??null,gamma:p.o?.gamma??null,
@@ -309,7 +316,7 @@ async function writeCheckpoint(reset){
   }catch{state.storageOK=false;}
   finally{state.saveBusy=false;}
 }
-function lockSettings(locked){for(const id of ['hfov','irisMm','knownDistance'])$(id).disabled=locked;}
+function lockSettings(locked){for(const id of ['hfov','irisMm','knownDistance','subjectId','subjectCondition','runLabel','subjectMemo'])if($(id))$(id).disabled=locked;}
 $('record').addEventListener('click',()=>{
   if(state.recording||state.recordStarting||!state.running||!state.baseline)return;
   if(state.dirty){
@@ -352,9 +359,12 @@ async function startRecording(){
   }
 }
 function beginSession(){
-  const id=`posture-vection-${new Date().toISOString().replace(/[:.]/g,'-')}`;
-  state.session={meta:{id,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:performance.now(),browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},distanceCalibration:state.calibration?{...state.calibration}:null,
-    units:{time:'milliseconds relative to performance.timeOrigin',videoTime:'seconds in video timeline; not hardware exposure timestamp',angles:'degrees',distance:'cm',iris:'source image px',acceleration:'m/s^2',rotationRate:'deg/s'},
+  const subject=subjectInfo(),stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  const id=subject.id?`${subject.id}_${subject.run||'run'}_vection_${stamp}`:`posture-vection-${stamp}`;
+  // Date.now() と performance.now() を続けて読み、wall_ms の基準にする。
+  const clock={dateNowMs:Date.now(),perfNowMs:performance.now(),timeOrigin:performance.timeOrigin};
+  state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},distanceCalibration:state.calibration?{...state.calibration}:null,
+    units:{time:'milliseconds relative to performance.timeOrigin',wall_ms:'Unix epoch ms = clock.dateNowMs + (t - clock.perfNowMs); same formula as CVA camera',videoTime:'seconds in video timeline; not hardware exposure timestamp',angles:'degrees',distance:'cm',iris:'source image px',acceleration:'m/s^2',rotationRate:'deg/s'},
     limitations:['unvalidated prototype','portrait front camera only','orientation matched by latest receive time, not hardware synchronization','provisional CVA model is not an observed anatomical CVA','iris distance does not separate phone motion from head motion'],qualityRules:{orientationMaxAgeMs:250,yawMaxDeg:25,pitchMaxDeg:40,rollMaxDeg:25,irisMinPx:5,minEyeAspectRatio:.12,minLeftRightRatio:.65}},frames:[],motion:[],orientation:[],events:[]};
   state.saved={frames:0,motion:0,orientation:0,events:0};state.chunk=1;
   state.recording=true;state.dirty=true;event('record_start');lockSettings(true);
@@ -462,4 +472,4 @@ function updateResponses(s,trials){
  });
  return state.responseSaveTask;
 }
-export const lab={updateResponses,state:()=>state,startRecording,endRecord,checkpoint,selectedSession,download,csvCell,log:(type,detail={})=>{if(state.session)state.session.events.push({t:performance.now(),type,...detail});}};
+export const lab={updateResponses,state:()=>state,startRecording,endRecord,checkpoint,selectedSession,download,csvCell,wallMs,log:(type,detail={})=>{if(state.session){const t=performance.now();state.session.events.push({t,wall_ms:wallMs(t),type,...detail});}}};

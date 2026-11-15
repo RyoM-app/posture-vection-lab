@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102c36">
   <title>姿勢・ベクションラボ — 実験用プロトタイプ</title>
-  <link rel="stylesheet" href="styles.css?v=0.3.2">
-<link rel="stylesheet" href="experiment.css?v=0.3.2">
+  <link rel="stylesheet" href="styles.css?v=0.4.0">
+<link rel="stylesheet" href="experiment.css?v=0.4.0">
 </head>
 <body>
 <main>
-  <header><div><span class="eyebrow">POSTURE × VECTION · 0.3.2</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
+  <header><div><span class="eyebrow">POSTURE × VECTION · 0.4.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
   <p class="intro">前面カメラと端末の動きから、基準姿勢からの変化を記録します。縦持ち・着座で使用してください。</p>
   <section class="card setup">
     <h2>1 <span>カメラとセンサーを開始</span></h2>
@@ -47,13 +47,19 @@
 <section class="card" id="experimentSettings">
 <h2>4 <span>刺激提示の設定</span></h2>
 <p>基準姿勢を取得した後、文章を読む画面に進みます。頭部傾きの変化を用いる試作です。CVAや首の骨の角度を測るものではありません。</p>
+<div class="settings-grid main-settings participant">
+<label>被験者ID（例：P01）<input id="subjectId" type="text" maxlength="16" autocomplete="off" placeholder="P01"></label>
+<label>回の名前（例：fixed1）<input id="runLabel" type="text" maxlength="16" autocomplete="off" placeholder="fixed1"></label>
+<label>端末の条件<select id="subjectCondition"><option value="fixed">固定（スタンド）</option><option value="handheld">手持ち</option></select></label>
+<label>メモ（任意）<input id="subjectMemo" type="text" maxlength="200" autocomplete="off"></label>
+</div>
 <div class="settings-grid main-settings">
 <label>形<select id="mode"><option value="wheel">ホイール（タイヤの内側）</option><option value="drum">ドラム（その場で回転）</option><option value="stream">ストリーム（放射状）</option></select></label>
 <label>向き<select id="direction"><option value="1">前進</option><option value="-1">後退</option></select></label>
 <label>速さ（%）<input id="speed" type="range" min="0" max="100" step="5" value="50"></label>
 <label>密度<select id="density"><option value="1">疎</option><option value="2" selected>中</option><option value="3">密</option></select></label>
 <label>動き方<select id="motion"><option value="const">等速</option><option value="accel">加速（6秒で最大へ）</option><option value="reverse">急反転（4秒で逆向き）</option><option value="osc">往復（周期4秒）</option></select></label>
-<label>実験モード<select id="runMode"><option value="adaptive">姿勢逸脱で提示</option><option value="random">ランダム比較テスト</option></select></label>
+<label>実験モード<select id="runMode"><option value="v1">V1 条件比較（自動・20試行）</option><option value="v2">V2 姿勢連動の介入（自動・3ブロック）</option><option value="adaptive">姿勢逸脱で提示（手動・旧）</option><option value="random">ランダム比較テスト（手動・旧）</option></select></label>
 </div>
 <details class="more"><summary>詳細設定</summary>
 <div class="settings-grid">
@@ -68,6 +74,10 @@
 <label>提示時間（秒・ランダム比較のみ）<input id="stimSeconds" type="range" min="5" max="60" value="15"></label>
 <label>提示後の休止（秒）<input id="restSeconds" type="range" min="2" max="60" value="8"></label>
 <label>ランダム比較の反復数<input id="repeats" type="range" min="1" max="5" value="1"></label>
+<label>同期のうなずき（開始・終了）<select id="syncNod"><option value="1">あり</option><option value="0">なし</option></select></label>
+<label>うなずきの音声案内<select id="syncVoice"><option value="0">なし（CVAカメラの声で合図する）</option><option value="1">あり（このアプリだけで使うとき）</option></select></label>
+<label>開始前の静止読書（秒）<input id="preSeconds" type="range" min="0" max="120" step="5" value="60"></label>
+<label>V2：1ブロックの長さ（秒）<input id="blockSeconds" type="range" min="60" max="300" step="30" value="180"></label>
 <label>課題<select id="taskMode"><option value="reading">文章を読む</option><option value="arithmetic">簡単な足し算</option></select></label>
 <label>逸脱の継続 n（秒）<input id="holdSeconds" type="range" min="0.5" max="60" step="0.5" value="3"></label>
 <label>逸脱境界 m（度・復帰で提示終了）<input id="threshold" type="range" min="2" max="45" step="1" value="10"></label>
@@ -116,6 +126,8 @@
 <button id="finishExperiment">終了・保存へ</button></header>
 <div id="taskArea"><div id="readingPanel"><h2>文章を読んでください</h2><div id="passage"></div></div><div id="arithmeticPanel" hidden><h2>足し算</h2><p id="question"></p><div id="answers"></div><p id="taskScore"></p></div></div>
 <canvas id="stimulus"></canvas>
+<div id="cue" hidden role="status"></div>
+<div id="opPanel" hidden><button id="opSkipNod">うなずきをスキップ</button><button id="opSkipTrial">試行／ブロックをスキップ</button></div>
 <aside id="feedback" aria-label="自己運動感の報告">
 <button id="feltBtn" aria-pressed="false">感じた</button>
 <div id="feltPanel" hidden>
@@ -127,6 +139,6 @@
 </aside>
 <footer class="stage-footer"><span id="trackingLabel">計測中</span><button id="emergencyStop">中止</button></footer>
 </section>
-<script type="module" src="experiment.js?v=0.3.2"></script>
+<script type="module" src="experiment.js?v=0.4.0"></script>
 </body>
 </html>
