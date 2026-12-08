@@ -1,8 +1,9 @@
-import {rad,median,sd,mean,faceRotation,headInclination,measureIris} from './geometry.js';
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,IRIS_POINTS} from './geometry.js?v=0.5.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.5.0';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.4.0';
+const APP_VERSION='vection-0.5.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -14,6 +15,48 @@ const state={running:false,starting:false,stream:null,worker:null,detector:null,
   orientation:null,motion:null,baseline:null,calibration:null,collect:null,latest:null,pending:null,
   nextId:0,lastFrame:0,lastVideoTime:-1,frames:[],session:null,recording:false,dirty:false,wake:null,
   imageSize:null,timer:null,storageOK:true,saveBusy:false,saveTask:null,recordStarting:false,awaitingNext:false,archives:new Map(),lastCheckpoint:0,saved:{frames:0,motion:0,orientation:0,events:0},chunk:1};
+
+// ---- 0.5.0：推定 CVA（estimate.js）に要る値。計算は posture-lab 0.6.0 と同じ
+const IRIS_MM=11.7,CAMERA_CALIB_KEY='posture-lab.cameraCalibration.v1';   // カメラ校正は posture-lab で行ったものを使う（同じ端末・同じ公開ページなら共有される）
+const IRIS_OCCLUSION={ratio:.6,fixedOpen:.15};
+function irisOcclusion(open,ref){
+  if(n(open)===null)return {occluded:null,ratio:null,fixed:null};
+  const ratio=n(ref)!==null&&ref>0?open/ref:null;
+  return {occluded:ratio!==null?ratio<IRIS_OCCLUSION.ratio:open<IRIS_OCCLUSION.fixedOpen,ratio,fixed:open<IRIS_OCCLUSION.fixedOpen};
+}
+let camCalCache;
+function loadCameraCalibration(){if(camCalCache===undefined){try{const c=JSON.parse(localStorage.getItem(CAMERA_CALIB_KEY));camCalCache=c&&c.focalPx>0?c:null;}catch{camCalCache=null;}}return camCalCache;}
+// いま使う焦点距離。posture-lab の校正が同じ解像度ならそれを使い、なければ仮の画角から求める
+function focal(){
+  const w=canvas.width,h=canvas.height,c=loadCameraCalibration();
+  if(c&&c.width===w&&c.height===h)return {f:c.focalPx,source:'charuco'};
+  return {f:w/(2*Math.tan(rad(Number($('hfov').value)||60)/2)),source:'assumed-hfov',mismatch:!!c};
+}
+// 端末の傾き（posture-lab と同じ）：前後 = atan2(u_z, u_y)（＋：画面が上を向く）
+function deviceTilt(up){if(!up)return null;return {lr:deg(Math.atan2(up[0],up[1])),fb:deg(Math.atan2(up[2],up[1]))};}
+// 推定の設定。L は空欄なら 15 cm、cva0 は入力させず 50° の固定値（V2 の判定は ΔCVA で行うので、cva0 の値は判定にほとんど効かない）
+const EST={cva0Deg:50,defaultLcm:15};
+const isStand=()=>$('subjectCondition')?.value==='fixed';
+function estSettings(){
+  const L=Number($('estL')?.value),k=Number($('estK')?.value);
+  return {mode:isStand()?'fixed':'hand',Lcm:L>0?L:EST.defaultLcm,cva0Deg:EST.cva0Deg,k:k>0?k:ESTIMATE_DEFAULTS.k};
+}
+// 設定か基準が変わったら作り直す。記録中は作り直さない（記録の途中で条件が変わらないように）
+function estimator(){
+  if(state.recording&&state.estObj)return state.estObj;
+  const c=estSettings(),sig=JSON.stringify([c,state.baseline?.t??null]);
+  if(!state.estObj||state.estSig!==sig){state.estObj=createEstimator(c);state.estObj.setBaseline(state.baseline?.est??null);state.estSig=sig;}
+  return state.estObj;
+}
+const estHColumn=()=>isStand()&&state.baseline?.up?'headInclinationFixedUp':'headInclinationRaw';
+const estInput=(r,hcol)=>({h:r[hcol],beta:r.deviceTiltFBDeg,focalPx:r.focalPx,zFocalCm:r.zFocalCm,eyeOffsetYPx:r.eyeOffsetYPx,occluded:!!r.irisOccluded,
+  ipdPx:estIpdPx(r.iris468X,r.iris468Y,r.iris473X,r.iris473Y,r.yaw)});
+function estimateMeta(){
+  const e=estimator(),L=Number($('estL')?.value);
+  return {...e.describe(),hColumn:estHColumn(),LEntered:L>0,cva0Source:'fixed value (not measured)',focal:(()=>{const f=focal();return {focalPx:f.f,source:f.source,resolutionMismatch:!!f.mismatch};})(),
+    irisOcclusion:{...IRIS_OCCLUSION,baselineEyeOpenMin:state.baseline?.eyeOpenMinMedian??null},
+    columns:{cvaFixed:'④：atan2(L sin cva0 + ΔT_z, L cos cva0 + ΔT_x)',cvaHand:'②k：cva0 − k × estDhDeg',cvaTilt:'②：cva0 − estDhDeg',cvaEst:'estMode が fixed なら cvaFixed、hand なら cvaHand',cvaEstSmooth:'直前0.5秒の cvaEst の中央値',cvaDelta:'cvaEstSmooth − cva0（V2 の判定に使う）'}};
+}
 
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
 // CVAカメラの wall_ms と同じ式：記録開始時の Date.now() に、performance.now() の経過を足す。
@@ -188,6 +231,19 @@ function consume(result,p){
     provisionalCva:provisionalCva(delta),irisPx:iris?.p??null,irisLeftPx:iris?.left??null,irisRightPx:iris?.right??null,
     eyeX:iris?.center[0]??null,eyeY:iris?.center[1]??null,distanceCm:z,distanceRatioPercent:ratio,
     distanceMode:state.calibration?'one-point-calibrated':'assumed-fov',...cfg,matrix:pose?.matrix??null,matrixColumnMajor:pose?.columnMajor??null};
+  // 0.5.0：推定 CVA に要る値と推定値（列は最後に追加）
+  const upO=fresh?upFromOrientation(p.o):null,stand=isStand(),bUp=state.baseline?.up??null;
+  const hRaw=pose&&portraitFrame&&upO?headInclinationFromUp(pose,upO):null;              // 有効範囲外の顔の向きでも計算する（posture-lab の headInclinationRaw）
+  const hFixed=stand&&bUp&&pose&&portraitFrame?headInclinationFromUp(pose,bUp):null;     // 固定：基準時の上向きで補う（IMU が途切れても出る）
+  const fc=focal(),tilt=deviceTilt(upO??(stand?bUp:null)),occ=irisOcclusion(iris?.open,state.baseline?.eyeOpenMinMedian);
+  const zf=iris&&iris.p>0?fc.f*IRIS_MM/iris.p/10:null;
+  const ex=iris?iris.center[0]*canvas.width-canvas.width/2:null,ey=iris?iris.center[1]*canvas.height-canvas.height/2:null;
+  Object.assign(row,{focalPx:fc.f,focalSource:fc.source,zFocalCm:zf,eyeOffsetXPx:ex,eyeOffsetYPx:ey,eyeOffsetYCm:zf!==null?ey*zf/fc.f:null,
+    deviceTiltLRDeg:tilt?.lr??null,deviceTiltFBDeg:tilt?.fb??null,headInclinationRaw:hRaw,headInclinationFixedUp:hFixed,
+    upX:upO?.[0]??null,upY:upO?.[1]??null,upZ:upO?.[2]??null,eyeOpenMin:iris?.open??null,irisOccluded:occ.occluded,
+    ...Object.fromEntries(IRIS_POINTS.flatMap(i=>[[`iris${i}X`,iris?.points[i][0]??null],[`iris${i}Y`,iris?.points[i][1]??null]]))});
+  const eo=estimator().frame(p.t,estInput(row,estHColumn()));
+  Object.assign(row,eo,{cvaDelta:eo.cvaEstSmooth===null?null:eo.cvaEstSmooth-EST.cva0Deg});
   window.dispatchEvent(new CustomEvent('posture-frame',{detail:row}));
   state.latest=row;
   draw(result.landmarks);
@@ -196,7 +252,8 @@ function consume(result,p){
   $('fps').textContent=`${(state.frames.length/2).toFixed(1)} fps`;
   $('quality').textContent=!portraitFrame?'縦持ちに戻してください':!pose?'顔が見つかりません':!faceValid?'顔を正面に近づけてください':!irisValid?'目を開き、明るい場所で近づいてください':!fresh?'顔を検出中／IMU未受信・遅延':'顔・虹彩・IMUを受信中';
   $('headDelta').textContent=signed(delta);
-  $('cva').textContent=row.provisionalCva===null?'—':`${fmt(row.provisionalCva)}°`;
+  $('cva').textContent=row.cvaEstSmooth===null?'—':`${fmt(row.cvaEstSmooth)}°`;   // 0.5.0：推定 CVA（実験者の確認用。提示画面には出さない）
+  $('cvaNote').textContent=!state.baseline?'基準を記録すると表示します':!state.baseline.est?'推定の基準を作れませんでした（頭の傾きだけで判定します）':`変化 ${signed(row.cvaDelta)}・${row.estMode==='fixed'?'固定（④）':'手持ち（②k）'}・最初を${EST.cva0Deg}°と仮定`;
   $('distance').textContent=z===null?'—':`${fmt(z)} cm`;
   $('distanceMode').textContent=state.calibration?'1点校正済み・精度は未検証':'未校正・仮定した画角からの概算';
   $('ratio').textContent=ratio===null?'—':`${fmt(ratio,0)} %`;
@@ -227,7 +284,7 @@ function startCollection(type){
   const distance=Number($('knownDistance').value);
   if(type==='distance'&&(!Number.isFinite(distance)||distance<15||distance>100)){status('実測距離を15〜100 cmの範囲で入力してください。',true);return;}
   state.collect={type,start:performance.now(),rows:[],distance};
-  status(type==='baseline'?'基準を記録しています。顔と端末を3秒間静止させてください。':'距離を校正しています。目を画面中央に置き、実測距離を維持してください。');
+  status(type==='baseline'?'基準を記録しています。顔と端末を5秒間静止させてください。':'距離を校正しています。目を画面中央に置き、実測距離を維持してください。');
 }
 $('baseline').addEventListener('click',()=>startCollection('baseline'));
 $('calibrate').addEventListener('click',()=>startCollection('distance'));
@@ -237,8 +294,9 @@ function collectFrame(row){
   const centered=Math.abs(row.eyeX-.5)<.12&&Math.abs(row.eyeY-.5)<.15;
   if(row.irisValid&&(c.type!=='distance'||centered))c.rows.push(row);
   const elapsed=performance.now()-c.start;
-  status(`${c.type==='baseline'?'基準姿勢を記録':'距離を校正'}：あと${Math.max(0,Math.ceil((3000-elapsed)/1000))}秒（有効${c.rows.length}フレーム）`);
-  if(elapsed<3000)return;
+  const need=c.type==='baseline'?ESTIMATE_DEFAULTS.baseWindowSec*1000:3000;   // 0.5.0：基準は5秒（推定の基準の値を、この5秒から決める）
+  status(`${c.type==='baseline'?'基準姿勢を記録':'距離を校正'}：あと${Math.max(0,Math.ceil((need-elapsed)/1000))}秒（有効${c.rows.length}フレーム）`);
+  if(elapsed<need)return;
   state.collect=null;
   const rows=c.rows,diameters=rows.map(r=>r.irisPx),heads=rows.filter(r=>r.headInclination!==null).map(r=>r.headInclination);
   if(rows.length<15||rows.at(-1).t-rows[0].t<2000||sd(diameters)/mean(diameters)>.07||(heads.length>2&&sd(heads)>3)){
@@ -247,7 +305,10 @@ function collectFrame(row){
   const irisPx=median(diameters);
   if(c.type==='baseline'){
     const head=heads.length>=Math.max(15,rows.length*.8)?median(heads):null;
-    state.baseline={t:performance.now(),irisPx,head,frames:rows.length,validImuFrames:heads.length,...config()};
+    const md=k=>{const v=rows.map(r=>r[k]).filter(x=>x!==null&&x!==undefined);return v.length?median(v):null;};
+    const uv=['upX','upY','upZ'].map(md),un=uv.every(x=>x!==null)?Math.hypot(...uv):0;
+    const eb=makeBaseline(rows.map(r=>estInput(r,'headInclinationRaw')),'button_baseline');
+    state.baseline={t:performance.now(),irisPx,head,frames:rows.length,validImuFrames:heads.length,...config(),up:un>0?uv.map(x=>x/un):null,eyeOpenMinMedian:md('eyeOpenMin'),est:eb&&eb.ok?eb:null};
     $('baselineStatus').textContent=head===null?'基準取得済み。ただしIMU不足のため距離比のみ。IMU許可後に取り直してください。':`基準取得済み（${rows.length}フレーム）。表示を基準からの変化に切り替えました。`;
     status(head===null?'基準の距離比を記録しました。頭部補正にはIMUの受信が必要です。':'基準を記録しました。姿勢や端末の向きをゆっくり変えてください。');
   }else{
@@ -316,7 +377,7 @@ async function writeCheckpoint(reset){
   }catch{state.storageOK=false;}
   finally{state.saveBusy=false;}
 }
-function lockSettings(locked){for(const id of ['hfov','irisMm','knownDistance','subjectId','subjectCondition','runLabel','subjectMemo'])if($(id))$(id).disabled=locked;}
+function lockSettings(locked){for(const id of ['hfov','irisMm','knownDistance','subjectId','subjectCondition','runLabel','subjectMemo','estL','estK'])if($(id))$(id).disabled=locked;}
 $('record').addEventListener('click',()=>{
   if(state.recording||state.recordStarting||!state.running||!state.baseline)return;
   if(state.dirty){
@@ -363,7 +424,7 @@ function beginSession(){
   const id=subject.id?`${subject.id}_${subject.run||'run'}_vection_${stamp}`:`posture-vection-${stamp}`;
   // Date.now() と performance.now() を続けて読み、wall_ms の基準にする。
   const clock={dateNowMs:Date.now(),perfNowMs:performance.now(),timeOrigin:performance.timeOrigin};
-  state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},distanceCalibration:state.calibration?{...state.calibration}:null,
+  state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},distanceCalibration:state.calibration?{...state.calibration}:null,estimate:estimateMeta(),
     units:{time:'milliseconds relative to performance.timeOrigin',wall_ms:'Unix epoch ms = clock.dateNowMs + (t - clock.perfNowMs); same formula as CVA camera',videoTime:'seconds in video timeline; not hardware exposure timestamp',angles:'degrees',distance:'cm',iris:'source image px',acceleration:'m/s^2',rotationRate:'deg/s'},
     limitations:['unvalidated prototype','portrait front camera only','orientation matched by latest receive time, not hardware synchronization','provisional CVA model is not an observed anatomical CVA','iris distance does not separate phone motion from head motion'],qualityRules:{orientationMaxAgeMs:250,yawMaxDeg:25,pitchMaxDeg:40,rollMaxDeg:25,irisMinPx:5,minEyeAspectRatio:.12,minLeftRightRatio:.65}},frames:[],motion:[],orientation:[],events:[]};
   state.saved={frames:0,motion:0,orientation:0,events:0};state.chunk=1;

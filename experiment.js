@@ -1,15 +1,16 @@
-import {lab} from './core.js?v=0.4.0';
-import {StimulusRenderer,MODES,motionFactor,REVERSE_AT} from './stimulus.js?v=0.4.0';
+import {lab} from './core.js?v=0.5.0';
+import {StimulusRenderer,MODES,motionFactor,REVERSE_AT} from './stimulus.js?v=0.5.0';
 const $=id=>document.getElementById(id);
 const stage=$('experimentStage');
 let run=null,renderer=null,phase='idle',phaseAt=0,lastDraw=0,lastSample=0,valid=false,reason='',deviationSince=null,trial=null,index=0,trialCount=0,starting=false;
-const fields=['runMode','taskMode','holdSeconds','threshold','deviation','mode','direction','speed','density','motion','layout','shape','axisR','hub','clearing','dotSize','renderFov','compare','stimSeconds','restSeconds','repeats','useGate','pitchMin','pitchMax','readingText','subjectId','runLabel','syncNod','syncVoice','preSeconds','blockSeconds'];
+const fields=['runMode','taskMode','holdSeconds','threshold','deviation','mode','direction','speed','density','motion','layout','shape','axisR','hub','clearing','dotSize','renderFov','compare','stimSeconds','restSeconds','repeats','useGate','pitchMin','pitchMax','readingText','subjectId','runLabel','syncNod','syncVoice','preSeconds','blockSeconds','v1Set','v2Metric','cvaOn','cvaOff','estL','estK'];
 function settings(skipId){
  const c={};for(const id of fields){const el=$(id);c[id]=['number','range'].includes(el.type)?Number(el.value):el.value;}
  for(const id of fields){const el=$(id);if(['number','range'].includes(el.type)&&(!Number.isFinite(c[id])||!el.checkValidity()))throw Error(`${el.parentElement.firstChild.textContent}の入力を確認してください。`);}
  if(c.pitchMin>=c.pitchMax)throw Error('角度範囲の下限は上限より小さくしてください。');
  if(c.runMode==='random'&&c.speed===0&&c.compare==='speed')throw Error('速さを比較するときは、速さを0より大きくしてください。');
  if(c.taskMode==='reading'&&!c.readingText.trim())throw Error('読ませる文章を入力してください。');
+ if(c.cvaOff>=c.cvaOn)throw Error('V2 の終了のしきい値は、開始のしきい値より小さくしてください。');
  c.subjectId=c.subjectId.trim();c.runLabel=c.runLabel.trim();
  if(!skipId&&['v1','v2'].includes(c.runMode)){
   if(!/^[A-Za-z0-9_-]{1,16}$/.test(c.subjectId))throw Error('被験者IDを英数字・ハイフン・アンダースコアで入力してください（例：P01）。');
@@ -25,12 +26,13 @@ function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(
 function hash(str){let h=2166136261>>>0;for(const ch of str){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h>>>0;}
 const med=a=>{const x=[...a].sort((p,q)=>p-q),m=x.length>>1;return x.length%2?x[m]:(x[m-1]+x[m])/2;};
 // V1：形3×動き方4（前進）12＋後退（等速）3＋ホイール上部1＋静止対照4＝20試行。被験者IDと回から順序を決める。静止が連続しないようにする。
+// 0.5.0：短縮（v1Set = short）は 形3×等速（前進）3＋形3×加速（前進）3＋形3×等速（後退）3＋静止対照3＝12試行。ラベルは全部（20試行）と同じ
 function planV1(c,rng){
- const L=[];
- for(const mode of LEVELS.mode)for(const motion of LEVELS.motion)L.push({label:`${mode}_${motion}_fwd`,overrides:{mode,motion,dir:1,hub:'up'}});
+ const L=[],short=c.v1Set==='short';
+ for(const mode of LEVELS.mode)for(const motion of short?['const','accel']:LEVELS.motion)L.push({label:`${mode}_${motion}_fwd`,overrides:{mode,motion,dir:1,hub:'up'}});
  for(const mode of LEVELS.mode)L.push({label:`${mode}_const_back`,overrides:{mode,motion:'const',dir:-1,hub:'up'}});
- L.push({label:'wheel_const_fwd_hubdown',overrides:{mode:'wheel',motion:'const',dir:1,hub:'down'}});
- for(let i=1;i<=4;i++)L.push({label:`static_${i}`,overrides:{mode:'wheel',motion:'const',speed:0,dir:1,hub:'up'},isStatic:true});
+ if(!short)L.push({label:'wheel_const_fwd_hubdown',overrides:{mode:'wheel',motion:'const',dir:1,hub:'down'}});
+ for(let i=1;i<=(short?3:4);i++)L.push({label:`static_${i}`,overrides:{mode:'wheel',motion:'const',speed:0,dir:1,hub:'up'},isStatic:true});
  let out;
  for(let k=0;k<1000;k++){out=shuffle(L.slice(),rng);if(!out.some((x,i)=>i&&x.isStatic&&out[i-1].isStatic))break;}
  return out.map((x,i)=>({...x,repeat:1,order:i+1}));
@@ -40,7 +42,7 @@ function blocksV2(c,rng){return shuffle(['vection','static','none'],rng).map((ki
 const isPlan=()=>['random','v1'].includes(run.config.runMode);
 const isClosed=()=>['adaptive','v2'].includes(run.config.runMode);
 const isScripted=()=>['v1','v2'].includes(run.config.runMode);
-function adaptiveSpec(){return run.config.runMode==='v2'?{label:`v2_${run.blockKind}`,overrides:run.blockKind==='vection'?{}:{speed:0},repeat:null,block:run.blockKind}:{label:'adaptive',overrides:{},repeat:null};}
+function adaptiveSpec(){return run.config.runMode==='v2'?{label:`v2_${run.blockKind}`,overrides:run.blockKind==='vection'?{}:{speed:0},repeat:null,block:run.blockKind,trigger:run.v2Metric}:{label:'adaptive',overrides:{},repeat:null};}
 function stimCfg(c){return {mode:c.mode,R:c.axisR,hub:c.hub,layout:c.layout,shape:c.shape,density:Number(c.density),dotSize:c.dotSize,fov:c.renderFov,clearing:Number(c.clearing)};}
 const rateOf=(t,tt)=>tt.dir*tt.speedFrac*MODES[tt.mode].max*motionFactor(tt.motion,t);
 function phaseTo(next,now=performance.now()){phase=next;phaseAt=now;log('phase',{phase:next});}
@@ -59,7 +61,7 @@ for(const el of document.querySelectorAll('#experimentSettings input[type="range
 function updateMode(){
  const m=$('runMode').value,scripted=m==='v1'||m==='v2';
  $('stimSeconds').disabled=!(m==='random'||m==='v1');$('repeats').disabled=m!=='random';$('compare').disabled=m!=='random';
- $('blockSeconds').disabled=m!=='v2';$('preSeconds').disabled=!scripted;$('syncNod').disabled=!scripted;$('syncVoice').disabled=!scripted;
+ $('blockSeconds').disabled=m!=='v2';$('v1Set').disabled=m!=='v1';for(const id of ['v2Metric','cvaOn','cvaOff'])$(id).disabled=m!=='v2';$('preSeconds').disabled=!scripted;$('syncNod').disabled=!scripted;$('syncVoice').disabled=!scripted;
  $('subjectId').required=scripted;
 }
 $('runMode').addEventListener('change',updateMode);updateMode();
@@ -70,20 +72,27 @@ function quality(row,c){
  return '';
 }
 function deviates(row){const x=row.headDelta,c=run.config;return c.deviation==='both'?Math.abs(x)>c.threshold:c.deviation==='negative'?x<-c.threshold:x>c.threshold;}
+// 0.5.0：V2 の判定。推定 CVA（run.v2Metric = 'cva'）では、cvaDelta = cvaEstSmooth − cva0 が −cvaOn 以下で「悪姿勢」、−cvaOff より上で「戻った」（ヒステリシス）。
+// 推定が出ていないフレーム（null）では判定しない。頭の傾き（'head'）は 0.4.0 までと同じ
+function devState(row){
+ if(run.v2Metric==='cva'){const d=row.cvaDelta;return Number.isFinite(d)?{on:d<=-run.config.cvaOn,recovered:d>-run.config.cvaOff}:null;}
+ const dv=deviates(row);return {on:dv,recovered:!dv};
+}
 window.addEventListener('posture-frame',({detail:row})=>{
  if(!run)return;
  reason=quality(row,run.config);valid=!reason;
  if(phase==='nod_start'||phase==='nod_end')nodUpdate(row);
- if(valid&&phase==='stim'&&isClosed()&&!deviates(row))finishTrial('posture_recovered',performance.now());
+ const ds=valid?devState(row):null;
+ if(ds&&phase==='stim'&&isClosed()&&ds.recovered)finishTrial('posture_recovered',performance.now());
  if(valid&&phase==='watch'){
-  if(deviates(row)){deviationSince??=row.t;if(row.t-deviationSince>=run.config.holdSeconds*1000)startTrial(adaptiveSpec(),performance.now());}
+  if(ds&&ds.on){deviationSince??=row.t;if(row.t-deviationSince>=run.config.holdSeconds*1000)startTrial(adaptiveSpec(),performance.now());}
   else deviationSince=null;
  }else if(!valid){deviationSince=null;}
- Object.assign(row,{experimentMode:run.config.runMode,block:run.blockKind??null,blockIndex:run.blockIdx>=0?run.blockIdx+1:null,experimentPhase:phase,trialId:trial?.id??null,stimulusMode:trial?.mode??null,stimulusMotion:trial?.motion??null,stimulusLabel:trial?.label??null,stimulusSpeed:phase==='stim'&&valid?trial.rate:0,stimulusSpeedFrac:phase==='stim'&&valid?trial.speedFrac:0,trialT:phase==='stim'?tNow():null,stimulusPaused:phase==='stim'&&!valid,postureEligible:valid,postureRejectReason:reason,deviationElapsedMs:deviationSince===null?0:Math.max(0,row.t-deviationSince),...feedback()});
+ Object.assign(row,{experimentMode:run.config.runMode,v2Metric:run.v2Metric??null,block:run.blockKind??null,blockIndex:run.blockIdx>=0?run.blockIdx+1:null,experimentPhase:phase,trialId:trial?.id??null,stimulusMode:trial?.mode??null,stimulusMotion:trial?.motion??null,stimulusLabel:trial?.label??null,stimulusSpeed:phase==='stim'&&valid?trial.rate:0,stimulusSpeedFrac:phase==='stim'&&valid?trial.speedFrac:0,trialT:phase==='stim'?tNow():null,stimulusPaused:phase==='stim'&&!valid,postureEligible:valid,postureRejectReason:reason,deviationElapsedMs:deviationSince===null?0:Math.max(0,row.t-deviationSince),...feedback()});
 });
 function startTrial(spec,now){
  const c=run.config,eff={...c,...spec.overrides},speedFrac=(spec.overrides.speed!==undefined?spec.overrides.speed:c.speed)/100;
- trial={id:++trialCount,label:spec.label,repeat:spec.repeat,mode:eff.mode,motion:eff.motion,layout:eff.layout,shape:eff.mode==='wheel'?eff.shape:'n/a',density:Number(eff.density),clearing:Number(eff.clearing),R:eff.mode==='wheel'?eff.axisR:eff.mode==='drum'?0:'inf',hub:eff.mode==='wheel'?eff.hub:'n/a',dir:spec.overrides.dir!==undefined?spec.overrides.dir:Number(c.direction),block:spec.block??null,order:spec.order??null,speedFrac,t:0,rate:0,reversed:false,startRequestedAt:now,firstDrawAt:null,pauseAt:null,pausedMs:0};
+ trial={id:++trialCount,label:spec.label,repeat:spec.repeat,mode:eff.mode,motion:eff.motion,layout:eff.layout,shape:eff.mode==='wheel'?eff.shape:'n/a',density:Number(eff.density),clearing:Number(eff.clearing),R:eff.mode==='wheel'?eff.axisR:eff.mode==='drum'?0:'inf',hub:eff.mode==='wheel'?eff.hub:'n/a',dir:spec.overrides.dir!==undefined?spec.overrides.dir:Number(c.direction),block:spec.block??null,order:spec.order??null,trigger:spec.trigger??null,speedFrac,t:0,rate:0,reversed:false,startRequestedAt:now,firstDrawAt:null,pauseAt:null,pausedMs:0};
  renderer.configure(stimCfg(eff));zero();phaseTo('stim',now);log('stimulus_start',{...trial,units:MODES[eff.mode].unit});deviationSince=null;
 }
 function finishTrial(cause,now){
@@ -149,8 +158,9 @@ async function begin(){
   const scripted=['v1','v2'].includes(c.runMode);
   const seed=scripted?hash(`${c.subjectId}|${c.runLabel}`):crypto.getRandomValues(new Uint32Array(1))[0],rng=seeded(seed);
   nod=null;
-  run={config:c,seed,plan:c.runMode==='random'?plan(c,rng):c.runMode==='v1'?planV1(c,rng):[],blocks:c.runMode==='v2'?blocksV2(c,rng):[],blockIdx:-1,blockKind:null,blockStart:0,first:true,startedAt:performance.now()};
-  lab.state().session.meta.experiment={...run,version:'0.4.0',scriptDesign:'V1: seeded shuffle of 20 trials (12 shape x motion forward, 3 backward const, 1 wheel hub-down, 4 static), no adjacent statics. V2: 3 posture-triggered blocks (vection/static/none) in seeded order. seed = FNV-1a(subjectId|runLabel); no Latin-square counterbalancing across participants',syncDesign:'start/end nod on headDelta (drop>=10deg, back to 0.5 of peak, time = peak); wall_ms = clock.dateNowMs + (t - clock.perfNowMs)',feedbackScale:{felt:'tap 感じた when self-motion is felt, tap again (消えた) when it disappears; absent = not felt',feltDirection:'forward/backward self-motion, optional',sensation:'0 weak, 100 strongest self-motion feeling, null = not rated; unsigned intensity only'},stimulusModel:'static random 3D dots, camera orbits rotation axis offset R: drum R=0, wheel finite R, stream R=inf',postResponseTiming:'retrospective per-trial directions and perceived body movement after experiment',adaptiveStopRule:'valid headDelta returns within the configured threshold; no fixed stimulus duration',presentationTiming:'requestAnimationFrame software times, not measured photon onset',randomization:'LCG seed, shuffled 7-condition blocks',postureMetric:'head inclination relative to baseline, not anatomical CVA'};
+  run={config:c,seed,plan:c.runMode==='random'?plan(c,rng):c.runMode==='v1'?planV1(c,rng):[],blocks:c.runMode==='v2'?blocksV2(c,rng):[],blockIdx:-1,blockKind:null,blockStart:0,first:true,startedAt:performance.now(),
+   v2Metric:c.runMode!=='v2'?null:c.v2Metric==='cva'&&state.baseline?.est?'cva':'head',v2Rule:c.runMode!=='v2'?null:{requested:c.v2Metric,fallback:c.v2Metric==='cva'&&!state.baseline?.est?'推定の基準を作れなかったので、頭の傾きで判定':null,onDeg:-c.cvaOn,offDeg:-c.cvaOff,holdSeconds:c.holdSeconds,cva0Deg:state.session?.meta.estimate?.cva0Deg??null,headThresholdDeg:c.threshold}};
+  lab.state().session.meta.experiment={...run,version:'0.5.0',scriptDesign:'V1: seeded shuffle of 20 trials (12 shape x motion forward, 3 backward const, 1 wheel hub-down, 4 static) or, with v1Set = short, 12 trials (3 shapes x const/accel forward, 3 backward const, 3 static), no adjacent statics. V2: 3 posture-triggered blocks (vection/static/none) in seeded order. seed = FNV-1a(subjectId|runLabel); no Latin-square counterbalancing across participants',syncDesign:'start/end nod on headDelta (drop>=10deg, back to 0.5 of peak, time = peak); wall_ms = clock.dateNowMs + (t - clock.perfNowMs)',feedbackScale:{felt:'tap 感じた when self-motion is felt, tap again (消えた) when it disappears; absent = not felt',feltDirection:'forward/backward self-motion, optional',sensation:'0 weak, 100 strongest self-motion feeling, null = not rated; unsigned intensity only'},stimulusModel:'static random 3D dots, camera orbits rotation axis offset R: drum R=0, wheel finite R, stream R=inf',postResponseTiming:'retrospective per-trial directions and perceived body movement after experiment',adaptiveStopRule:'V2 with v2Metric = cva: start when cvaDelta (cvaEstSmooth - cva0) <= -cvaOn for holdSeconds, stop when cvaDelta > -cvaOff; v2Metric = head (and the old adaptive mode): valid headDelta returns within the configured threshold; no fixed stimulus duration',presentationTiming:'requestAnimationFrame software times, not measured photon onset',randomization:'LCG seed, shuffled 7-condition blocks',postureMetric:'head inclination relative to baseline, not anatomical CVA'};
   document.body.classList.add('in-experiment');stage.hidden=false;
   $('passage').textContent=c.readingText;$('readingPanel').hidden=c.taskMode!=='reading';$('arithmeticPanel').hidden=c.taskMode!=='arithmetic';
   renderer=new StimulusRenderer($('stimulus'),stimCfg(c),seed^0x9e3779b9);index=0;trialCount=0;trial=null;deviationSince=null;valid=true;reason='';zero();correct=0;attempts=0;taskRng=seeded(seed^0x85ebca6b);
@@ -198,6 +208,8 @@ function draw(now){
  $('phaseLabel').textContent=PHASE_LABEL[phase]??'休憩';
  const cueEl=$('cue');cueEl.hidden=!(phase==='nod_start'||phase==='nod_end');if(!cueEl.hidden)cueEl.textContent=phase==='nod_start'?CUE.start:CUE.end;
  $('trackingLabel').textContent=valid?'記録中':reason;
+ // 実験者用（段階表示を3回タップしたときだけ出る）：推定 CVA の変化と、いまの判定の方法
+ if(!$('opPanel').hidden){const f=v=>Number.isFinite(v)?`${v>=0?'+':''}${v.toFixed(1)}°`:'—';$('opInfo').textContent=`推定CVAの変化 ${f(row?.cvaDelta)}／頭の傾き ${f(row?.headDelta)}${run.v2Metric?`／判定：${run.v2Metric==='cva'?'推定CVA':'頭の傾き'}`:''}`;}
  lastDraw=now;requestAnimationFrame(draw);
 }
 function finish(reason='user',stopRecord=true){

@@ -1,4 +1,4 @@
-# posture-vection-lab 0.4.0 記録形式（同期・自動提示まわり）
+# posture-vection-lab 0.5.0 記録形式（同期・自動提示・推定CVA）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -46,3 +46,50 @@
 2. うなずきを検出できなかった場合は、CVAの谷と頭部傾きの相互相関で合わせる（解析側）。
 
 手順は `claude/ベクション提示の手順と条件表_20261115.md`（プロジェクト）を参照。
+
+## 0.5.0 で足したもの（推定CVA）
+
+列・キーは追加だけ。0.4.0 までの列は名前も意味も変えていない（`provisionalCva` も残してある）。
+
+### フレームの列（行の最後に追加）
+| 列 | 中身 |
+|---|---|
+| `focalPx`、`focalSource` | 焦点距離（px）と出どころ（posture-lab の校正 `posture-lab.cameraCalibration.v1` があればそれ、なければ画角の仮定） |
+| `zFocalCm` | 虹彩径からの距離（cm）= focalPx × 11.7 mm ÷ 虹彩径px ÷ 10 |
+| `eyeOffsetXPx`、`eyeOffsetYPx`、`eyeOffsetYCm` | 両眼の中点の、画像中心からのずれ |
+| `deviceTiltLRDeg`、`deviceTiltFBDeg` | 端末の傾き（左右、前後 β）。固定で IMU が途切れたら基準時の値 |
+| `headInclinationRaw` | その時点の IMU の上向きで求めた頭の傾き（顔の向きの有効範囲の外でも計算） |
+| `headInclinationFixedUp` | 基準時の上向きで求めた頭の傾き（固定条件のみ） |
+| `upX`、`upY`、`upZ` | IMU の上向きベクトル |
+| `eyeOpenMin`、`irisOccluded` | 目の開き、虹彩が隠れているとみなしたか |
+| `iris468X`…`iris477Y` | 虹彩の点の画像座標（0〜1） |
+| `ipdPx`、`zIpdCm` | 瞳孔間距離（px、yaw 補正済み）と、それからの距離 Z（cm） |
+| `estDTxCm`、`estDTzCm` | 耳珠の移動量 ΔT（前が正、上が正、cm） |
+| `estDhDeg` | 頭の傾きの変化 Δh = h − h₀ |
+| `cvaFixed` | ④：atan2(L sin cva0 + ΔT_z, L cos cva0 + ΔT_x) |
+| `cvaHand` | ②k：cva0 − k × Δh |
+| `cvaTilt` | ②：cva0 − Δh |
+| `cvaEst`、`estMode` | 判定に使う側（`fixed` なら `cvaFixed`、`hand` なら `cvaHand`） |
+| `cvaEstSmooth` | 直前 0.5 秒の `cvaEst` の中央値 |
+| `cvaDelta` | `cvaEstSmooth − cva0`。V2 の判定に使う値 |
+| `v2Metric` | その記録で V2 の判定に使った値（`cva`／`head`、V2 以外は空） |
+
+推定の基準が無いとき、虹彩が隠れているときなどは、推定の列は空になる。
+
+### `meta.estimate`
+`version`（`E-20261208`）、定数（`k`、`rBackCm` = 8、`rDownCm` = 1、`smoothSec` = 0.5 など）、`mode`（`fixed`／`hand`）、`Lcm`、`LEntered`（L を入力したか。false なら 15 cm）、`cva0Deg`（50）、`cva0Source`（`fixed value (not measured)`）、`hColumn`（h に使った列）、`baseline`（`h0`、`beta0`、`Z0`、`y0`、`ipdMm`、`kIpd`、`focalPx`、`frames`、`ipdFrames`、`source` = `button_baseline`、`ok`）、`focal`、`irisOcclusion`、`columns`（各列の式）。
+
+cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対値は実際の CVA ではない。解析では CVAカメラの記録の値で計算し直す。
+
+### `meta.baseline`
+記録時間が 5 秒になり、`up`（基準時の上向き）、`eyeOpenMinMedian`、`est`（推定の基準。`meta.estimate.baseline` と同じ）が増えた。
+
+### `meta.experiment`
+| キー | 中身 |
+|---|---|
+| `v2Metric` | 実際に判定に使った値（`cva`／`head`） |
+| `v2Rule` | `{requested, fallback, onDeg, offDeg, holdSeconds, cva0Deg, headThresholdDeg}`。`onDeg`（既定 −10）以下が `holdSeconds` 続くと提示、`offDeg`（既定 −5）より上で終了。`fallback` は推定の基準が無く頭の傾きに切り替えたときの理由 |
+| `config.v1Set` | `full`（20試行）／`short`（12試行：形3×等速・加速（前進）6、後退（等速）3、静止 3） |
+| `config.v2Metric`、`cvaOn`、`cvaOff`、`estL`、`estK` | 設定画面の値 |
+
+イベント `stimulus_start` に `trigger`（`cva`／`head`）が増えた。`stimulus_start` の `t` は 0.4.0 以前から常に 0 なので、開始時刻は `startRequestedAt` か `wall_ms` を使う。
