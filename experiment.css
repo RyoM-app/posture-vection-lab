@@ -58,3 +58,4 @@ details.more{margin:12px 0}details.more summary{font-size:13px}
 #opPanel[hidden]{display:none}
 #opInfo{flex-basis:100%;font-size:12px;color:#fff;background:#263547d9;border-radius:8px;padding:4px 8px;font-variant-numeric:tabular-nums}
 #opPanel button{font-size:12px;min-height:36px;padding:6px 10px;background:#263547;color:#fff;border:1px solid #718096;border-radius:8px}
+.tune-link{align-self:center;font-size:14px;color:#126a60;font-weight:650}

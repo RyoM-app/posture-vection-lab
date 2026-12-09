@@ -1,0 +1,98 @@
+// 刺激のプリセット（0.6.0）。調整ページ（tune.html）で作り、実験（index.html）で使う。
+// 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
+// 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
+// 形を変えたときはその形の速さを使う。
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.6.0';
+
+export const PRESET_FORMAT = 'S-20261209';
+export const STORE_KEY = 'posture-vection-lab.presets.v1';
+export const ROLES = { main: '本番の基準', demo: '見本' };
+
+// 既定値は 0.5.0 までの実験の既定（速さ 50%、密度「中」＝1400 個、直径 2.5 px、画角 90°、中央の空き 0.55、R 3 m）と同じ見え方
+export const BASE_PRESET = Object.freeze({
+  format: PRESET_FORMAT,
+  mode: 'wheel', dir: 1, hub: 'up', R: 3,
+  speeds: { drum: 30, wheel: 22.5, stream: 3 },          // 各形の速さ（絶対値）
+  max: { drum: MODES.drum.max, wheel: MODES.wheel.max, stream: MODES.stream.max },  // % 表示の 100% にあたる値
+  motion: 'const', motionParams: { ...MOTION_DEFAULTS },
+  jitter: { axis: 'none', ampCm: 2, periodSec: 1 },
+  count: 1400, dotSize: 2.5, layout: 'random', shape: 'cloud',
+  near: 0.4, far: 9, depthFade: 1, depthSize: 1,
+  fov: 90, clearing: 0.55, blend: 'difference',
+  text: { show: true, sizePx: 16 },
+});
+// 見本の既定：ストリーム・前進・速め（最大の 75%）
+export const DEMO_PRESET = Object.freeze({ ...BASE_PRESET, mode: 'stream', dir: 1, speeds: { ...BASE_PRESET.speeds, stream: 4.5 } });
+
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+function merge(base, over) {
+  const out = { ...base };
+  if (!isObj(over)) return out;
+  for (const [k, v] of Object.entries(over)) out[k] = isObj(base[k]) && isObj(v) ? merge(base[k], v) : v;
+  return out;
+}
+export const clonePreset = p => JSON.parse(JSON.stringify(p));
+export function normalize(p) {
+  const q = merge(clonePreset(BASE_PRESET), p);
+  q.format = PRESET_FORMAT;
+  if (!MODES[q.mode]) q.mode = 'wheel';
+  q.dir = Number(q.dir) < 0 ? -1 : 1;
+  for (const m of Object.keys(MODES)) { q.speeds[m] = Math.max(0, Number(q.speeds[m]) || 0); q.max[m] = Math.max(0.1, Number(q.max[m]) || MODES[m].max); }
+  return q;
+}
+
+// ---- 保存 ----
+export function loadStore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (isObj(s) && isObj(s.presets)) return { presets: s.presets, roles: { main: null, demo: null, ...(s.roles || {}) } };
+  } catch { /* 壊れていたら空から */ }
+  return { presets: {}, roles: { main: null, demo: null } };
+}
+export function saveStore(store) { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+export function savePreset(name, p) {
+  const s = loadStore(); s.presets[name] = { ...normalize(p), name, savedAt: new Date().toISOString() }; saveStore(s); return s;
+}
+export function deletePreset(name) {
+  const s = loadStore(); delete s.presets[name];
+  for (const r of Object.keys(s.roles)) if (s.roles[r] === name) s.roles[r] = null;
+  saveStore(s); return s;
+}
+export function setRole(role, name) { const s = loadStore(); s.roles[role] = name && s.presets[name] ? name : null; saveStore(s); return s; }
+// 役割（main／demo）に指定されたプリセット。無ければ組み込みの既定。返す preset は複製。
+export function resolveRole(role) {
+  const s = loadStore(), name = s.roles[role];
+  if (name && s.presets[name]) return { role, name, source: 'stored', preset: normalize(s.presets[name]) };
+  return { role, name: null, source: 'builtin', preset: normalize(role === 'demo' ? DEMO_PRESET : BASE_PRESET) };
+}
+export function resolveName(name) {
+  const s = loadStore();
+  return name && s.presets[name] ? { name, source: 'stored', preset: normalize(s.presets[name]) } : null;
+}
+export function exportJSON() {
+  const s = loadStore();
+  return JSON.stringify({ format: PRESET_FORMAT, kind: 'posture-vection-lab presets', exportedAt: new Date().toISOString(), ...s }, null, 2);
+}
+// 読み込み：同じ名前は上書き。役割は読み込んだファイルに指定があればそれに合わせる。
+export function importJSON(text) {
+  const d = JSON.parse(text);
+  if (!isObj(d) || !isObj(d.presets)) throw Error('プリセットの JSON ではありません。');
+  const s = loadStore(); let n = 0;
+  for (const [name, p] of Object.entries(d.presets)) { if (!isObj(p)) continue; s.presets[name] = { ...normalize(p), name }; n++; }
+  for (const r of Object.keys(ROLES)) if (d.roles?.[r] && s.presets[d.roles[r]]) s.roles[r] = d.roles[r];
+  saveStore(s); return n;
+}
+
+// ---- 描画・速さ ----
+// StimulusRenderer に渡す設定。over で mode・hub などを上書きできる（V1 の条件）。
+export function renderCfg(p, over = {}) {
+  const q = { ...p, ...over };
+  return { mode: q.mode, R: q.R, hub: q.hub, layout: q.layout, shape: q.shape, count: q.count, dotSize: q.dotSize, fov: q.fov, clearing: q.clearing,
+    near: q.near, far: q.far, depthFade: q.depthFade, depthSize: q.depthSize, jitter: { ...q.jitter } };
+}
+// 時刻 t（秒）の速さ（符号つき、＋＝前進）。tt = {mode, dir, motion, speedScale}（speedScale：静止対照は 0）
+export function rateFor(p, t, tt = {}) {
+  const mode = tt.mode ?? p.mode, dir = tt.dir ?? p.dir, motion = tt.motion ?? p.motion, scale = tt.speedScale ?? 1;
+  return dir * scale * (p.speeds[mode] ?? 0) * motionFactor(motion, t, p.motionParams);
+}
+export const unitOf = mode => MODES[mode]?.unit ?? '';
