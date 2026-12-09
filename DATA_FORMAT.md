@@ -1,4 +1,4 @@
-# posture-vection-lab 0.5.0 記録形式（同期・自動提示・推定CVA）
+# posture-vection-lab 0.6.0 記録形式（同期・自動提示・推定CVA・練習・プリセット）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -93,3 +93,43 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
 | `config.v2Metric`、`cvaOn`、`cvaOff`、`estL`、`estK` | 設定画面の値 |
 
 イベント `stimulus_start` に `trigger`（`cva`／`head`）が増えた。`stimulus_start` の `t` は 0.4.0 以前から常に 0 なので、開始時刻は `startRequestedAt` か `wall_ms` を使う。
+
+## 0.6.0 で足したもの（説明・練習・プリセット・ラテン方格）
+
+列・キーは追加だけ。
+
+### フレームの列
+| 列 | 中身 |
+|---|---|
+| `experimentStage` | `ready`／`intro`（説明）／`demo`（見本）／`practice`（練習）／`check`（確認）／`main`（本番） |
+| `practice` | 練習の間（試行の前後の準備・休止も含む）は `true` |
+
+`experimentPhase` に `intro`、`demo`、`check` が増えた。練習の試行の `trialId` は `practice_1`（動く）、`practice_2`（静止）。本番の試行の番号は 1 から。
+
+### イベント
+全てのイベントに `experimentStage` と `practice` が付く。
+
+| type | 主なキー | 意味 |
+|---|---|---|
+| `instruction_page` | `instructionId`、`page`、`pages` | 説明のページを出した |
+| `instruction_page_leave` | `instructionId`、`page`、`durationMs`、`action`（`next`／`back`） | ページを離れた。見ていた時間 |
+| `instruction_done` | `instructionId` | その説明の最後のページで「次へ」 |
+| `demo_start`／`demo_end` | `presetName`、`presetSource`、`seconds` | 見本（解析には使わない） |
+| `practice_start` | `trials` | 練習の開始 |
+| `practice_check` | `question`、`answer`（`felt`／`not_felt`／`unsure`）、`label`、`durationMs`、`attempt` | 確認の答え |
+| `practice_check_decision` | `decision`（`redo`／`proceed`） | 「よく分からなかった」のあとの実験者の選択 |
+| `prelude_end` | `attempts` | 説明〜確認が終わり、本番の同期に進んだ |
+
+`stimulus_start` の `t` は 0.6.0 から実際の時刻（0.5.0 までは常に 0）。プリセットを使う試行の `stimulus_start` には `presetRole`（`main`／`demo`／`v2`）、`presetName`、`presetSource`（`stored`／`builtin`）、`speedAbs`（その形の速さ、°/s または m/s）、`count`、`jitter`、`motionParams`、`practice` が増えた（`density` は null）。`speedFrac` は `speedAbs ÷ プリセットの最大速度`。刺激・回答の事後回答の欄には練習の試行を出さない。
+
+### `meta.experiment`
+| キー | 中身 |
+|---|---|
+| `presets` | `{main, demo, v2}`。それぞれ `{role, name, source, preset}`（`preset` は中身すべて）。`v2.note` は選んだプリセットが無かったとき |
+| `latin` | V2 のみ。`{index, order, kinds, source（subjectId／manual）, subjectNumber, rule}` |
+| `practiceLog` | `{instructionIds, texts（教示の原文）, demoSeconds, attempts:[{attempt, pages:[{instructionId, page, durationMs, action}], demo, check:{answer, label, durationMs}, decision}]}` |
+| `seq` | その回で行った段階（例：`pages:I-20261209`、`demo`、`practice`、`check`） |
+| `config.practice`、`v2Intro`、`latinOrder`、`v2Preset`、`speakIntro` | 設定画面の値 |
+
+### プリセットの形式（`S-20261209`）
+`mode`、`dir`、`hub`、`R`、`speeds`（形ごとの速さ：`drum`・`wheel` °/s、`stream` m/s）、`max`（% の 100% にあたる値）、`motion`、`motionParams`（`accelStart` 0〜1、`accelSec`、`reverseSec`、`oscPeriod`）、`jitter`（`axis` none／vertical／horizontal、`ampCm`、`periodSec`）、`count`（見える範囲のドット数）、`dotSize`、`layout`、`shape`、`near`、`far`、`depthFade`、`depthSize`、`fov`、`clearing`、`blend`（difference／normal）、`text`（`show`、`sizePx`）。端末内の保存先は localStorage の `posture-vection-lab.presets.v1`。
