@@ -1,6 +1,6 @@
 // 刺激の調整ページ（0.6.0、0.7.0 で画面の量・パターンごとの粒の数・3 パターンの比較を追加）。カメラ・記録は使わない。決めた値はプリセットとして端末内に保存し、実験の画面で使う。
-import { StimulusRenderer, MODES } from './stimulus.js?v=0.7.0';
-import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.7.0';
+import { StimulusRenderer, MODES } from './stimulus.js?v=0.8.0';
+import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.8.0';
 const unitOf = m => unitRaw(m) === 'deg/s' ? '°/s' : unitRaw(m);
 
 const $ = id => document.getElementById(id);
@@ -9,9 +9,10 @@ $('passage').textContent = PASSAGE;
 
 // A／B の 2 つの設定。name は読み込んだプリセットの名前、dirty はその後に変えたか
 const slots = [{ p: normalize(BASE_PRESET), name: null, dirty: false }, { p: normalize(BASE_PRESET), name: null, dirty: false }];
-let active = 0, amount = 'high';
+let active = 0;
 const cur = () => slots[active].p;
-const cfgOf = (p, over = {}) => renderCfg(p, { amount, ...over });
+// 0.8.0：量・提示のしかた・加速の時間はプリセットに保存する（V2 はこの値で提示する）
+const cfgOf = (p, over = {}) => renderCfg(p, { amount: p.amount, ...over });
 const renderer = new StimulusRenderer($('stimulus'), cfgOf(cur()), 1);
 const newAcc = () => ({ n: 0, dots: 0, cov: 0, px: 0, deg: 0, flow: 0, v: 0 });
 let acc = newAcc(), shown = null;
@@ -32,7 +33,7 @@ const FIELDS = {
   jitterAxis:  { get: p => p.jitter.axis, set: (p, v) => { p.jitter.axis = v; }, live: true },
   jitterAmp:   { get: p => p.jitter.ampCm, set: (p, v) => { p.jitter.ampCm = num(v, 0); }, live: true },
   jitterPeriod:{ get: p => p.jitter.periodSec, set: (p, v) => { p.jitter.periodSec = num(v, 1); }, live: true },
-  count:       { get: p => p.counts[p.mode][amount], set: (p, v) => { p.counts[p.mode][amount] = clamp(Math.round(num(v, 1400)), 10, 12000); }, rebuild: true },
+  count:       { get: p => p.counts[p.mode][p.amount], set: (p, v) => { p.counts[p.mode][p.amount] = clamp(Math.round(num(v, 1400)), 10, 12000); }, rebuild: true },
   drumRadius:  { get: p => p.drumRadius, set: (p, v) => { p.drumRadius = num(v, 1.5); }, rebuild: true },
   drumLength:  { get: p => p.drumLength, set: (p, v) => { p.drumLength = num(v, 8); }, rebuild: true },
   pxPerCm:     { get: p => p.pxPerCm, set: (p, v) => { p.pxPerCm = clamp(num(v, 63), 10, 200); } },
@@ -72,8 +73,9 @@ function showValues() {
   $('speedAbs').value = fmt(p.speeds[m]); $('speedMax').value = fmt(p.max[m]);
   $('speedPct').value = Math.round(100 * p.speeds[m] / p.max[m]); $('speedPctV').textContent = `${Math.round(100 * p.speeds[m] / p.max[m])}%`;
   $('speedAll').textContent = '各形の速さ：' + Object.keys(MODES).map(k => `${MODES[k].label} ${fmt(p.speeds[k])} ${unitOf(k)}`).join('、');
-  $('density').value = ['500', '1400', '3500'].includes(String(p.counts[m][amount])) ? String(p.counts[m][amount]) : '';
-  $('amount').value = amount; $('countWhich').textContent = `${MODES[m].label}・${amount === 'high' ? '多め' : '少なめ'}`;
+  $('density').value = ['500', '1400', '3500'].includes(String(p.counts[m][p.amount])) ? String(p.counts[m][p.amount]) : '';
+  $('amount').value = p.amount; $('countWhich').textContent = `${MODES[m].label}・${p.amount === 'high' ? '多め' : '少なめ'}`;
+  $('style').value = p.style; $('onsetSec').value = p.onsetSec;
   const lv = dirFor('fall', m, p.hub) === p.dir ? 'fall' : 'rise';
   $('dirMeaning').textContent = `見え方：${m === 'stream' ? (lv === 'fall' ? '広がる流れ（前に倒れる向き）' : '縮む流れ（起き上がる向き）') : (lv === 'fall' ? '景色が上へ流れる＝前に倒れる回転' : '景色が下へ流れる＝起き上がる回転')}`;
   $('ruler').firstElementChild.style.width = `${5 * p.pxPerCm}px`;
@@ -100,8 +102,10 @@ for (const [id, f] of Object.entries(FIELDS)) {
 $('speedAbs').addEventListener('change', () => { const p = cur(); p.speeds[p.mode] = Math.max(0, num($('speedAbs').value, 0)); changed(); });
 $('speedPct').addEventListener('input', () => { const p = cur(); p.speeds[p.mode] = p.max[p.mode] * Number($('speedPct').value) / 100; changed(); });
 $('speedMax').addEventListener('change', () => { const p = cur(); p.max[p.mode] = Math.max(0.1, num($('speedMax').value, MODES[p.mode].max)); changed(); });
-$('density').addEventListener('change', () => { if (!$('density').value) return; const p = cur(); p.counts[p.mode][amount] = Number($('density').value); rebuild(); changed(); });
-$('amount').addEventListener('change', () => { amount = $('amount').value; rebuild(); showValues(); });
+$('density').addEventListener('change', () => { if (!$('density').value) return; const p = cur(); p.counts[p.mode][p.amount] = Number($('density').value); rebuild(); changed(); });
+$('amount').addEventListener('change', () => { cur().amount = $('amount').value; rebuild(); showValues(); changed(); });
+$('style').addEventListener('change', () => { cur().style = $('style').value; t = 0; changed(); });
+$('onsetSec').addEventListener('change', () => { cur().onsetSec = Math.min(10, Math.max(0.5, num($('onsetSec').value, 2.5))); changed(); });
 
 // ---- A／B ----
 function selectSlot(i) { active = i; rebuild(); showValues(); }
@@ -137,7 +141,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const loop = num($('loopSec').value, 0);
   if (playing) { t += dt; if (loop > 0 && t >= loop) { t = 0; renderer.reset(); } }
-  const p = cur(), onset = $('style').value === 'onset' ? Math.min(1, t / Math.max(0.1, num($('onsetSec').value, 2.5))) : 1;
+  const p = cur(), onset = p.style === 'onset' ? Math.min(1, t / Math.max(0.1, p.onsetSec)) : 1;
   const rate = playing ? rateFor(p, t) * onset : 0;
   renderer.draw(playing ? dt : 0, rate);
   // 画面の量（1 秒ごとの平均）
@@ -156,7 +160,7 @@ const felt = []; let feltOn = false;
 $('feltBtn').addEventListener('click', () => {
   feltOn = !feltOn;
   $('feltBtn').setAttribute('aria-pressed', String(feltOn)); $('feltBtn').textContent = feltOn ? '消えた' : '感じた';
-  const s = slots[active], e = { n: felt.length + 1, kind: feltOn ? 'felt_on' : 'felt_off', t: Number(t.toFixed(3)), at: new Date().toISOString(), slot: 'AB'[active], preset: s.name ?? '', modified: s.dirty, playing, settings: clonePreset(s.p), amount, style: $('style').value };
+  const s = slots[active], e = { n: felt.length + 1, kind: feltOn ? 'felt_on' : 'felt_off', t: Number(t.toFixed(3)), at: new Date().toISOString(), slot: 'AB'[active], preset: s.name ?? '', modified: s.dirty, playing, settings: clonePreset(s.p), amount: s.p.amount, style: s.p.style };
   felt.push(e);
   const li = document.createElement('li');
   li.textContent = `${e.t.toFixed(1)} 秒 ${feltOn ? '感じた' : '消えた'} ・ ${e.slot}${e.preset ? ' ' + e.preset : ''}${e.modified ? '（変更あり）' : ''} ・ ${MODES[e.settings.mode].label} ${fmt(e.settings.speeds[e.settings.mode])} ${unitOf(e.settings.mode)} ${e.amount === 'high' ? '多め' : '少なめ'} ${e.style === 'onset' ? '動き出し' : '出現'}`;
@@ -181,8 +185,8 @@ function showPresets() {
   const s = loadStore(), names = Object.keys(s.presets).sort();
   const opts = (sel, withBuiltin) => { const el = $(sel), keep = el.value; el.replaceChildren(); if (withBuiltin) el.add(new Option(withBuiltin, '')); for (const n of names) el.add(new Option(n, n)); el.value = names.includes(keep) ? keep : (el.options[0]?.value ?? ''); };
   opts('presetList', names.length ? null : '（保存したプリセットはありません）');
-  opts('roleMain', '（指定なし：組み込みの既定）'); opts('roleDemo', '（指定なし：組み込みの既定＝ストリーム・前進・速め）');
-  $('roleMain').value = s.roles.main ?? ''; $('roleDemo').value = s.roles.demo ?? '';
+  opts('roleMain', '（指定なし：組み込みの既定）'); opts('roleDemo', '（指定なし：組み込みの既定＝ストリーム・前進・速め）'); opts('roleV2', '（指定なし：本番の基準と同じ）');
+  $('roleMain').value = s.roles.main ?? ''; $('roleDemo').value = s.roles.demo ?? ''; $('roleV2').value = s.roles.v2 ?? '';
 }
 $('presetSave').addEventListener('click', () => {
   const name = $('presetName').value.trim();
@@ -201,7 +205,7 @@ $('presetDelete').addEventListener('click', () => {
   if (!name || !confirm(`「${name}」を削除しますか？（本番の基準・見本に指定していた場合は、指定も外れます）`)) return;
   deletePreset(name); for (const s of slots) if (s.name === name) { s.name = null; s.dirty = true; } showPresets(); showValues(); msg(`「${name}」を削除しました。`);
 });
-for (const [id, role] of [['roleMain', 'main'], ['roleDemo', 'demo']]) $(id).addEventListener('change', () => { setRole(role, $(id).value || null); showPresets(); msg(`${ROLES[role]}：${$(id).value || '組み込みの既定'}`); });
+for (const [id, role] of [['roleMain', 'main'], ['roleDemo', 'demo'], ['roleV2', 'v2']]) $(id).addEventListener('change', () => { setRole(role, $(id).value || null); showPresets(); msg(`${ROLES[role]}：${$(id).value || '組み込みの既定'}`); });
 $('presetExport').addEventListener('click', () => download(`vection-presets-${stamp()}.json`, exportJSON(), 'application/json'));
 $('presetImport').addEventListener('change', async () => {
   const f = $('presetImport').files[0]; if (!f) return;

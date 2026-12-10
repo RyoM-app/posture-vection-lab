@@ -1,4 +1,4 @@
-# posture-vection-lab 0.7.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.8.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -176,3 +176,16 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
 
 ### プリセットに足したもの
 `counts`（パターンごとの `{low, high}`）、`drumRadius`、`drumLength`（m）、`pxPerCm`、`viewDistCm`。`count` は旧版との互換のために残す（0.6.0 のプリセットを読むとき、`count` を「多め」、その半分を「少なめ」にする）。
+
+## 0.8.0 で足したもの（V2 の単独実施・品質の要約）
+
+- イベント `task_answer`：`rtMs`（問題を出してから押すまで）、`block`、`blockIndex`、`duringStim`、`stage` を追加。問題の `shownAt` も入る
+- イベント `block_end`：`task`（`answers`、`correct`、`meanRtMs`、`stimAnswers`、`stimCorrect`、`stimMeanRtMs`）。V2 のときだけ
+- イベント `post_questions_shown`、`post_answer`、`post_questions`（`questionsId` = Q-20261210-V2、`noticed` = yes／no／unsure、`noticedLabel`、`sickness` 0〜10、`noticedMs`、`sicknessMs`、`texts`）
+- イベント `quality_summary`、`meta.qualitySummary`：`durationSec`、`cameraFrames`、`cameraFpsMean`、`faceLostPct`、`faceInvalidFramePct`、`imuSamples`、`imuGapTotalSec`、`imuMaxGapMs`、`imuInvalidFramePct`、`drawFrames`、`drawFpsMean`、`drawFramesOver25msPct`、`drawFramesOver50msPct`、`drawMaxGapMs`、`rules`
+- `meta.experiment.v2Design`：`v1Participated`（yes／no）、`device`、`metric`、`task`、`preset`（name、source、mode、dir、dirLevel、amount、style、onsetSec）、ブロックと提示のしかたの説明
+- `meta.experiment.taskSummary`（ブロックごと）、`meta.experiment.postAnswers`、`meta.experiment.drawStat`
+- `meta.online`：オンライン版のための欄（0.8.0 では常に null）
+- V2 の `stimulus_start`：`style`、`amount`、`onsetSec`、`isStatic` が入る（V1 の 28 試行と同じ欄）
+- プリセット：`amount`（low／high）、`style`（appear／onset）、`onsetSec`。役割 `roles.v2`（V2 用）
+- 設定 `v2Intro` の意味：`v2only` = V1 への参加あり、`full` = なし（空は不可）

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102c36">
   <title>姿勢・ベクションラボ — 実験用プロトタイプ</title>
-  <link rel="stylesheet" href="styles.css?v=0.7.0">
-<link rel="stylesheet" href="experiment.css?v=0.7.0">
+  <link rel="stylesheet" href="styles.css?v=0.8.0">
+<link rel="stylesheet" href="experiment.css?v=0.8.0">
 </head>
 <body>
 <main>
-  <header><div><span class="eyebrow">POSTURE × VECTION · 0.7.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
+  <header><div><span class="eyebrow">POSTURE × VECTION · 0.8.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
   <p class="intro">前面カメラと端末の動きから、基準姿勢からの変化を記録します。縦持ち・着座で使用してください。</p>
   <section class="card setup">
     <h2>1 <span>カメラとセンサーを開始</span></h2>
@@ -64,9 +64,10 @@
 <label>V1 の試行<select id="v1Set"><option value="v28" selected>28試行（パターン3×向き2×量2×提示2＋静止4、約12.5分）</option><option value="full">旧：20試行（0.6.0 まで）</option><option value="short">旧：短縮12試行（0.6.0 まで）</option></select></label>
 <label>動き出しの加速の時間（秒・V1）<input id="onsetSec" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" value="2.5"></label>
 <label>説明・見本・練習（V1 の前）<select id="practice"><option value="1">あり</option><option value="0">なし</option></select></label>
-<label>V2 の前<select id="v2Intro"><option value="v2only">V2 の説明だけ（同じ人で V1 を済ませた）</option><option value="full">説明・見本・練習から（V2 だけ行う）</option></select></label>
+<label>V1 への参加（V2）<select id="v2Intro"><option value="">選んでください</option><option value="v2only">あり（V2 の説明だけ）</option><option value="full">なし（説明・見本・練習・確認から）</option></select></label>
 <label>V2 のブロックの順番（ラテン方格）<select id="latinOrder"><option value="auto">被験者番号から自動（(n−1) mod 6）</option><option value="0">0：ベクション→静止→なし</option><option value="1">1：ベクション→なし→静止</option><option value="2">2：静止→ベクション→なし</option><option value="3">3：静止→なし→ベクション</option><option value="4">4：なし→ベクション→静止</option><option value="5">5：なし→静止→ベクション</option></select></label>
-<label>V2 のベクションに使うプリセット<select id="v2Preset"><option value="">本番の基準</option></select></label>
+<label>V2 の刺激（実験者用：通常は「V2 用」のまま）<select id="v2Preset"><option value="">V2 用</option></select></label>
+<p class="note" id="v2Note">V2 は手持ち・足し算・推定CVA（②k）で行います。刺激は「V2 用」のプリセット（パターン・向き・量・提示のしかた）に固定です。</p>
 </div>
 <p class="note" id="presetInfo"></p>
 <details class="more"><summary>詳細設定</summary>
@@ -104,7 +105,7 @@
 ある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。</textarea></label>
 </details>
 <p class="note">速さは物理的な描画速度の割合で、感じる強さとは別です（感じる強さは実験中に被験者が回答します）。ランダム比較は、選んだ要因の各水準と静止対照を順序をシャッフルして提示します。V2 は、推定CVAが基準より10°以上下がった状態が3秒続くと提示を始め、低下が5°より小さくなると終了します（しきい値は詳細設定）。推定CVAは、最初を50°と仮定した値で、実測ではありません。「頭の傾き」を選ぶか、推定の基準を作れなかったときは、基準＋m°をn秒超えると提示を始め、基準＋m°以内に戻ると終了します。</p>
-<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.7.0">刺激の調整ページ（プリセットを作る）</a></div>
+<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.8.0">刺激の調整ページ（プリセットを作る）</a></div>
 <p id="experimentMessage" role="status">カメラ・IMUを開始し、頭部角度の基準を取得してください。</p>
 </section>  <section class="card">
     <h2>5 <span>実験記録の保存</span></h2>
@@ -153,6 +154,14 @@
 <div class="scale wide" id="sickScale"></div>
 <div id="sickOp" hidden><p class="warn">実験者を呼んでください</p><div class="intro-actions"><button id="sickContinue">続ける</button><button id="sickStop">ここで終了（保存）</button></div></div>
 </div>
+<div id="postPanel" class="overlay" hidden role="dialog" aria-live="polite">
+<p class="q">お疲れさまでした。最後に 2 つ答えてください。</p>
+<p class="q">途中で点が出たとき、気づきましたか</p>
+<div class="scale" data-p="noticed"><button data-v="yes">はい</button><button data-v="no">いいえ</button><button data-v="unsure">分からない</button></div>
+<p class="q">いま、気分の悪さはどのくらいですか<br><small>0 まったくない 〜 10 とても悪い</small></p>
+<div class="scale wide" id="postSick" data-p="sickness"></div>
+<div class="intro-actions"><button id="postDone" class="primary" disabled>次へ</button></div>
+</div>
 <div id="introPanel" hidden role="dialog" aria-live="polite"><div id="introText"></div><p id="introPage"></p>
 <div id="introNav" class="intro-actions"><button id="introBack">戻る</button><button id="introNext" class="primary">次へ</button></div>
 <div id="checkButtons" class="intro-actions" hidden><button data-answer="felt">感じた</button><button data-answer="not_felt">感じなかった</button><button data-answer="unsure">よく分からなかった</button></div>
@@ -170,6 +179,6 @@
 </aside>
 <footer class="stage-footer"><span id="trackingLabel">計測中</span><button id="emergencyStop">中止</button></footer>
 </section>
-<script type="module" src="experiment.js?v=0.7.0"></script>
+<script type="module" src="experiment.js?v=0.8.0"></script>
 </body>
 </html>

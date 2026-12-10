@@ -2,11 +2,11 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.7.0';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.8.0';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';
-export const ROLES = { main: '本番の基準', demo: '見本' };
+export const ROLES = { main: '本番の基準', demo: '見本', v2: 'V2 用' };
 
 // 既定値は 0.5.0 までの実験の既定（速さ 50%、密度「中」＝1400 個、直径 2.5 px、画角 90°、中央の空き 0.55、R 3 m）と同じ見え方
 export const BASE_PRESET = Object.freeze({
@@ -24,6 +24,8 @@ export const BASE_PRESET = Object.freeze({
   near: 0.4, far: 9, depthFade: 1, depthSize: 1,
   fov: 90, clearing: 0.55, blend: 'difference',
   text: { show: true, sizePx: 16 },
+  // 0.8.0：V2 で使う量・提示のしかた（調整ページの「いま見ている量」「提示のしかた」「加速の時間」を保存する）
+  amount: 'high', style: 'appear', onsetSec: 2.5,
 });
 // 見本の既定：ストリーム・前進・速め（最大の 75%）
 export const DEMO_PRESET = Object.freeze({ ...BASE_PRESET, mode: 'stream', dir: 1, speeds: { ...BASE_PRESET.speeds, stream: 4.5 } });
@@ -47,6 +49,9 @@ export function normalize(p) {
     q.speeds[m] = Math.max(0, Number(q.speeds[m]) || 0); q.max[m] = Math.max(0.1, Number(q.max[m]) || MODES[m].max);
     for (const a of ['low', 'high']) q.counts[m][a] = Math.max(10, Math.round(Number(q.counts[m][a]) || 700));
   }
+  if (!['low', 'high'].includes(q.amount)) q.amount = 'high';
+  if (!['appear', 'onset'].includes(q.style)) q.style = 'appear';
+  q.onsetSec = Math.min(10, Math.max(0.5, Number(q.onsetSec) || 2.5));
   return q;
 }
 
@@ -54,9 +59,9 @@ export function normalize(p) {
 export function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    if (isObj(s) && isObj(s.presets)) return { presets: s.presets, roles: { main: null, demo: null, ...(s.roles || {}) } };
+    if (isObj(s) && isObj(s.presets)) return { presets: s.presets, roles: { main: null, demo: null, v2: null, ...(s.roles || {}) } };
   } catch { /* 壊れていたら空から */ }
-  return { presets: {}, roles: { main: null, demo: null } };
+  return { presets: {}, roles: { main: null, demo: null, v2: null } };
 }
 export function saveStore(store) { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
 export function savePreset(name, p) {
@@ -72,6 +77,8 @@ export function setRole(role, name) { const s = loadStore(); s.roles[role] = nam
 export function resolveRole(role) {
   const s = loadStore(), name = s.roles[role];
   if (name && s.presets[name]) return { role, name, source: 'stored', preset: normalize(s.presets[name]) };
+  // V2 用が無ければ本番の基準（それも無ければ組み込みの既定）
+  if (role === 'v2') { const m = resolveRole('main'); return { ...m, role, fallback: 'main' }; }
   return { role, name: null, source: 'builtin', preset: normalize(role === 'demo' ? DEMO_PRESET : BASE_PRESET) };
 }
 export function resolveName(name) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151d">
   <title>姿勢・ベクションラボ — 刺激の調整</title>
-  <link rel="stylesheet" href="tune.css?v=0.7.0">
+  <link rel="stylesheet" href="tune.css?v=0.8.0">
 </head>
 <body>
 <section id="stage" aria-label="刺激">
@@ -24,7 +24,7 @@
 </section>
 
 <aside id="panel" aria-label="刺激の設定">
-  <p class="head">刺激の調整 <small>0.7.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
+  <p class="head">刺激の調整 <small>0.8.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
   <p class="note">変えた値はすぐに反映されます。<b id="slotName">A</b> を編集中。A／B で 2 つの設定を切り替えて見比べられます。</p>
 
   <fieldset><legend>形と向き</legend>
@@ -56,7 +56,7 @@
   </fieldset>
 
   <fieldset><legend>ドット <small>（数はパターンごと・少なめ／多めで保存）</small></legend>
-    <label>いま見ている量<select id="amount"><option value="high">多め</option><option value="low">少なめ</option></select></label>
+    <label>量（V2 用のプリセットではこの量で提示）<select id="amount"><option value="high">多め</option><option value="low">少なめ</option></select></label>
     <label>数の目安<select id="density"><option value="">（直接入力）</option><option value="500">疎（500）</option><option value="1400">中（1400）</option><option value="3500">密（3500）</option></select></label>
     <label>見える範囲のドット数（<span id="countWhich"></span>）<input id="count" type="number" min="50" max="12000" step="50"></label>
     <label>直径（画面 px）<input id="dotSize" type="number" min="0.5" max="12" step="0.5"></label>
@@ -90,7 +90,7 @@
   </fieldset>
 
   <fieldset><legend>再生</legend>
-    <label>提示のしかた（見るだけ）<select id="style"><option value="appear">出現（最初から決めた速さ）</option><option value="onset">動き出し（0 から加速）</option></select></label>
+    <label>提示のしかた（V2 用のプリセットではこの値で提示）<select id="style"><option value="appear">出現（最初から決めた速さ）</option><option value="onset">動き出し（0 から加速）</option></select></label>
     <label>動き出しの加速の時間（秒）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5" value="2.5"></label>
     <label>自動で最初から（秒、0 = しない）<input id="loopSec" type="number" min="0" max="300" step="1" value="0"></label>
     <div class="row"><button id="copyAB">いまの設定をもう一方にコピー</button><button id="resetDefault">既定値に戻す</button></div>
@@ -101,6 +101,7 @@
     <div class="row"><select id="presetList" aria-label="保存したプリセット"></select><button id="presetLoad">読み込む</button><button id="presetDelete">削除</button></div>
     <label>本番の基準（V1 の各条件・V2 のベクション）<select id="roleMain"></select></label>
     <label>見本（説明の見本・練習）<select id="roleDemo"></select></label>
+    <label>V2 用（パターン・向き・量・提示のしかたをこのプリセットで固定）<select id="roleV2"></select></label>
     <div class="row"><button id="presetExport">JSON で書き出す</button><label class="file">JSON を読み込む<input id="presetImport" type="file" accept="application/json,.json"></label></div>
     <p class="note" id="presetMsg"></p>
   </fieldset>
@@ -110,6 +111,6 @@
     <ol id="feltLog" reversed></ol>
   </fieldset>
 </aside>
-<script type="module" src="tune.js?v=0.7.0"></script>
+<script type="module" src="tune.js?v=0.8.0"></script>
 </body>
 </html>
