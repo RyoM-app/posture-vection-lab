@@ -35,3 +35,9 @@ legend{font-size:13px;font-weight:700;color:#7fd8cf;padding:0 4px}legend small{f
 #panel label.file input{display:none}
 #feltLog{margin:0;padding-left:2.2em;font-size:12px;max-height:220px;overflow-y:auto;font-variant-numeric:tabular-nums;color:#dbe3ea}
 @media(max-width:600px){#bar{gap:4px;padding-left:6px;padding-right:6px}#bar button{padding:6px 8px}#textArea{top:calc(104px + env(safe-area-inset-top));right:76px;left:6%}#feltBtn{top:30%}}
+
+#ruler{display:flex;flex-direction:column;gap:2px;font-size:11px;color:#a9b6c3}#ruler span{display:block;height:6px;background:#5ad0c8;border-radius:2px}
+#cmpWrap{overflow-x:auto}#cmpTable{border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#cmpTable th,#cmpTable td{border:1px solid #364657;padding:3px 5px;text-align:right}#cmpTable th{color:#7fd8cf;font-weight:600}#cmpTable td:first-child{text-align:left}
+#info{white-space:pre-line;right:84px}
+@media(max-width:600px){#info{top:calc(98px + env(safe-area-inset-top));bottom:auto;right:6px;left:8px}#textArea{top:calc(140px + env(safe-area-inset-top))}}

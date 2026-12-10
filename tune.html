@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151d">
   <title>姿勢・ベクションラボ — 刺激の調整</title>
-  <link rel="stylesheet" href="tune.css?v=0.6.0">
+  <link rel="stylesheet" href="tune.css?v=0.7.0">
 </head>
 <body>
 <section id="stage" aria-label="刺激">
@@ -24,12 +24,15 @@
 </section>
 
 <aside id="panel" aria-label="刺激の設定">
-  <p class="head">刺激の調整 <small>0.6.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
+  <p class="head">刺激の調整 <small>0.7.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
   <p class="note">変えた値はすぐに反映されます。<b id="slotName">A</b> を編集中。A／B で 2 つの設定を切り替えて見比べられます。</p>
 
   <fieldset><legend>形と向き</legend>
-    <label>形<select id="mode"><option value="drum">ドラム（その場で回転）</option><option value="wheel">ホイール（タイヤの内側）</option><option value="stream">ストリーム（放射状）</option></select></label>
+    <label>形<select id="mode"><option value="drum">ドラム（筒の内壁、その場で回転）</option><option value="wheel">ホイール（タイヤの内側）</option><option value="stream">ストリーム（放射状）</option></select></label>
     <label>向き<select id="dir"><option value="1">前進</option><option value="-1">後退</option></select></label>
+    <p class="note" id="dirMeaning"></p>
+    <label data-for="drum">筒の半径（m）<input id="drumRadius" type="number" min="0.3" max="20" step="0.1"></label>
+    <label data-for="drum">筒の長さ（m）<input id="drumLength" type="number" min="0.5" max="100" step="0.5"></label>
     <label data-for="wheel">カメラの位置（ホイール）<select id="hub"><option value="up">下部（軸はカメラの上）</option><option value="down">上部（軸はカメラの下）</option></select></label>
     <label data-for="wheel">回転軸のずれ R（m）<input id="R" type="number" min="0.5" max="20" step="0.5"></label>
   </fieldset>
@@ -52,9 +55,10 @@
     <label data-jitter>揺れの周期（秒）<input id="jitterPeriod" type="number" min="0.1" max="10" step="0.1"></label>
   </fieldset>
 
-  <fieldset><legend>ドット</legend>
+  <fieldset><legend>ドット <small>（数はパターンごと・少なめ／多めで保存）</small></legend>
+    <label>いま見ている量<select id="amount"><option value="high">多め</option><option value="low">少なめ</option></select></label>
     <label>数の目安<select id="density"><option value="">（直接入力）</option><option value="500">疎（500）</option><option value="1400">中（1400）</option><option value="3500">密（3500）</option></select></label>
-    <label>見える範囲のドット数<input id="count" type="number" min="50" max="12000" step="50"></label>
+    <label>見える範囲のドット数（<span id="countWhich"></span>）<input id="count" type="number" min="50" max="12000" step="50"></label>
     <label>直径（画面 px）<input id="dotSize" type="number" min="0.5" max="12" step="0.5"></label>
     <label>配置<select id="layout"><option value="random">ランダム</option><option value="grid">格子</option></select></label>
     <label data-for="wheel">ホイールの面<select id="shape"><option value="cloud">空間</option><option value="tube">管の壁</option></select></label>
@@ -75,7 +79,19 @@
     <label>文章の大きさ（px）<input id="textSize" type="number" min="10" max="40" step="1"></label>
   </fieldset>
 
+  <fieldset><legend>画面の量 <small>（3 パターンの比較）</small></legend>
+    <p class="note">再生中の値は画面の下にも出ます。被覆率 ＝ 描いた粒の面積の合計 ÷ 画面の面積。平均の速さ ＝ 画面に写っている粒の画面上の速さの平均。流量 ＝ 被覆率（%）× 平均の速さ（°/s）。</p>
+    <label>画面 1 cm あたりの px<input id="pxPerCm" type="number" min="10" max="200" step="0.5"></label>
+    <div id="ruler"><span></span><small>この線が 5 cm になるように合わせる</small></div>
+    <label>視距離（cm）<input id="viewDistCm" type="number" min="10" max="100" step="1"></label>
+    <div class="row"><button id="cmpRun" class="primary">3 パターンを測る</button></div>
+    <div id="cmpWrap"><table id="cmpTable"></table></div>
+    <p class="note" id="cmpNote"></p>
+  </fieldset>
+
   <fieldset><legend>再生</legend>
+    <label>提示のしかた（見るだけ）<select id="style"><option value="appear">出現（最初から決めた速さ）</option><option value="onset">動き出し（0 から加速）</option></select></label>
+    <label>動き出しの加速の時間（秒）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5" value="2.5"></label>
     <label>自動で最初から（秒、0 = しない）<input id="loopSec" type="number" min="0" max="300" step="1" value="0"></label>
     <div class="row"><button id="copyAB">いまの設定をもう一方にコピー</button><button id="resetDefault">既定値に戻す</button></div>
   </fieldset>
@@ -94,6 +110,6 @@
     <ol id="feltLog" reversed></ol>
   </fieldset>
 </aside>
-<script type="module" src="tune.js?v=0.6.0"></script>
+<script type="module" src="tune.js?v=0.7.0"></script>
 </body>
 </html>

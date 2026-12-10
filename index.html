@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102c36">
   <title>姿勢・ベクションラボ — 実験用プロトタイプ</title>
-  <link rel="stylesheet" href="styles.css?v=0.6.0">
-<link rel="stylesheet" href="experiment.css?v=0.6.0">
+  <link rel="stylesheet" href="styles.css?v=0.7.0">
+<link rel="stylesheet" href="experiment.css?v=0.7.0">
 </head>
 <body>
 <main>
-  <header><div><span class="eyebrow">POSTURE × VECTION · 0.6.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
+  <header><div><span class="eyebrow">POSTURE × VECTION · 0.7.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
   <p class="intro">前面カメラと端末の動きから、基準姿勢からの変化を記録します。縦持ち・着座で使用してください。</p>
   <section class="card setup">
     <h2>1 <span>カメラとセンサーを開始</span></h2>
@@ -61,7 +61,8 @@
 <label>密度<select id="density"><option value="1">疎</option><option value="2" selected>中</option><option value="3">密</option></select></label>
 <label>動き方<select id="motion"><option value="const">等速</option><option value="accel">加速（6秒で最大へ）</option><option value="reverse">急反転（4秒で逆向き）</option><option value="osc">往復（周期4秒）</option></select></label>
 <label>実験モード<select id="runMode"><option value="v1">V1 条件比較（自動）</option><option value="v2">V2 姿勢連動の介入（自動・3ブロック）</option><option value="adaptive">姿勢逸脱で提示（手動・旧）</option><option value="random">ランダム比較テスト（手動・旧）</option></select></label>
-<label>V1 の試行数<select id="v1Set"><option value="full">全部（20試行、約10分）</option><option value="short">短縮（12試行、約6分）</option></select></label>
+<label>V1 の試行<select id="v1Set"><option value="v28" selected>28試行（パターン3×向き2×量2×提示2＋静止4、約12.5分）</option><option value="full">旧：20試行（0.6.0 まで）</option><option value="short">旧：短縮12試行（0.6.0 まで）</option></select></label>
+<label>動き出しの加速の時間（秒・V1）<input id="onsetSec" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" value="2.5"></label>
 <label>説明・見本・練習（V1 の前）<select id="practice"><option value="1">あり</option><option value="0">なし</option></select></label>
 <label>V2 の前<select id="v2Intro"><option value="v2only">V2 の説明だけ（同じ人で V1 を済ませた）</option><option value="full">説明・見本・練習から（V2 だけ行う）</option></select></label>
 <label>V2 のブロックの順番（ラテン方格）<select id="latinOrder"><option value="auto">被験者番号から自動（(n−1) mod 6）</option><option value="0">0：ベクション→静止→なし</option><option value="1">1：ベクション→なし→静止</option><option value="2">2：静止→ベクション→なし</option><option value="3">3：静止→なし→ベクション</option><option value="4">4：なし→ベクション→静止</option><option value="5">5：なし→静止→ベクション</option></select></label>
@@ -103,7 +104,7 @@
 ある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。</textarea></label>
 </details>
 <p class="note">速さは物理的な描画速度の割合で、感じる強さとは別です（感じる強さは実験中に被験者が回答します）。ランダム比較は、選んだ要因の各水準と静止対照を順序をシャッフルして提示します。V2 は、推定CVAが基準より10°以上下がった状態が3秒続くと提示を始め、低下が5°より小さくなると終了します（しきい値は詳細設定）。推定CVAは、最初を50°と仮定した値で、実測ではありません。「頭の傾き」を選ぶか、推定の基準を作れなかったときは、基準＋m°をn秒超えると提示を始め、基準＋m°以内に戻ると終了します。</p>
-<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.6.0">刺激の調整ページ（プリセットを作る）</a></div>
+<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.7.0">刺激の調整ページ（プリセットを作る）</a></div>
 <p id="experimentMessage" role="status">カメラ・IMUを開始し、頭部角度の基準を取得してください。</p>
 </section>  <section class="card">
     <h2>5 <span>実験記録の保存</span></h2>
@@ -140,6 +141,18 @@
 <canvas id="stimulus"></canvas>
 <div id="cue" hidden role="status"></div>
 <div id="demoCaption" hidden>こういう感覚です。ボタンはまだ押さなくて大丈夫です</div>
+<div id="qPanel" class="overlay" hidden role="dialog" aria-live="polite">
+<p class="q" id="q1Text">今の映像で、自分が動いている感じはどのくらいでしたか</p>
+<div class="scale" data-q="q1"><button data-v="0">0<br>まったくない</button><button data-v="1">1<br>少し</button><button data-v="2">2<br>ある程度</button><button data-v="3">3<br>かなり</button><button data-v="4">4<br>とても</button></div>
+<p class="q" id="q2Text">文章を読むのに、どのくらい邪魔になりましたか</p>
+<div class="scale" data-q="q2"><button data-v="0">0<br>まったくない</button><button data-v="1">1<br>少し</button><button data-v="2">2<br>かなり</button><button data-v="3">3<br>読めなかった</button></div>
+</div>
+<div id="breakPanel" class="overlay" hidden role="dialog" aria-live="polite">
+<p class="q">休憩です。<span id="breakLeft"></span></p>
+<p class="q">いま、気分の悪さはどのくらいですか<br><small>0 まったくない 〜 10 とても悪い</small></p>
+<div class="scale wide" id="sickScale"></div>
+<div id="sickOp" hidden><p class="warn">実験者を呼んでください</p><div class="intro-actions"><button id="sickContinue">続ける</button><button id="sickStop">ここで終了（保存）</button></div></div>
+</div>
 <div id="introPanel" hidden role="dialog" aria-live="polite"><div id="introText"></div><p id="introPage"></p>
 <div id="introNav" class="intro-actions"><button id="introBack">戻る</button><button id="introNext" class="primary">次へ</button></div>
 <div id="checkButtons" class="intro-actions" hidden><button data-answer="felt">感じた</button><button data-answer="not_felt">感じなかった</button><button data-answer="unsure">よく分からなかった</button></div>
@@ -157,6 +170,6 @@
 </aside>
 <footer class="stage-footer"><span id="trackingLabel">計測中</span><button id="emergencyStop">中止</button></footer>
 </section>
-<script type="module" src="experiment.js?v=0.6.0"></script>
+<script type="module" src="experiment.js?v=0.7.0"></script>
 </body>
 </html>

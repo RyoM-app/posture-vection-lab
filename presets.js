@@ -2,7 +2,7 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.6.0';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.7.0';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';
@@ -17,6 +17,10 @@ export const BASE_PRESET = Object.freeze({
   motion: 'const', motionParams: { ...MOTION_DEFAULTS },
   jitter: { axis: 'none', ampCm: 2, periodSec: 1 },
   count: 1400, dotSize: 2.5, layout: 'random', shape: 'cloud',
+  // 0.7.0：粒の数（見える範囲の数の目安）をパターンごとに「少なめ」「多め」で持つ。V1 の「量」はこれで変える。count は旧版との互換用
+  counts: { drum: { low: 700, high: 1400 }, wheel: { low: 700, high: 1400 }, stream: { low: 700, high: 1400 } },
+  drumRadius: 1.5, drumLength: 8,                         // 0.7.0：ドラムの筒（m）
+  pxPerCm: 63, viewDistCm: 35,                            // 0.7.0：画面上の速さを視角にするための値（画面 1 cm あたりの CSS px、視距離 cm）
   near: 0.4, far: 9, depthFade: 1, depthSize: 1,
   fov: 90, clearing: 0.55, blend: 'difference',
   text: { show: true, sizePx: 16 },
@@ -34,10 +38,15 @@ function merge(base, over) {
 export const clonePreset = p => JSON.parse(JSON.stringify(p));
 export function normalize(p) {
   const q = merge(clonePreset(BASE_PRESET), p);
+  // 0.6.0 のプリセット（counts が無い）は count を「多め」、その半分を「少なめ」とする
+  if (isObj(p) && !isObj(p.counts) && Number(p.count) > 0) for (const m of Object.keys(MODES)) q.counts[m] = { low: Math.round(p.count / 2), high: Math.round(p.count) };
   q.format = PRESET_FORMAT;
   if (!MODES[q.mode]) q.mode = 'wheel';
   q.dir = Number(q.dir) < 0 ? -1 : 1;
-  for (const m of Object.keys(MODES)) { q.speeds[m] = Math.max(0, Number(q.speeds[m]) || 0); q.max[m] = Math.max(0.1, Number(q.max[m]) || MODES[m].max); }
+  for (const m of Object.keys(MODES)) {
+    q.speeds[m] = Math.max(0, Number(q.speeds[m]) || 0); q.max[m] = Math.max(0.1, Number(q.max[m]) || MODES[m].max);
+    for (const a of ['low', 'high']) q.counts[m][a] = Math.max(10, Math.round(Number(q.counts[m][a]) || 700));
+  }
   return q;
 }
 
@@ -84,11 +93,32 @@ export function importJSON(text) {
 }
 
 // ---- 描画・速さ ----
-// StimulusRenderer に渡す設定。over で mode・hub などを上書きできる（V1 の条件）。
+// StimulusRenderer に渡す設定。over で mode・hub・shape・amount（low／high）などを上書きできる（V1 の条件）。
+// 粒の数は over.count、なければ counts[形][amount]（amount の既定は high）
 export function renderCfg(p, over = {}) {
-  const q = { ...p, ...over };
-  return { mode: q.mode, R: q.R, hub: q.hub, layout: q.layout, shape: q.shape, count: q.count, dotSize: q.dotSize, fov: q.fov, clearing: q.clearing,
-    near: q.near, far: q.far, depthFade: q.depthFade, depthSize: q.depthSize, jitter: { ...q.jitter } };
+  const q = { ...p, ...over }, amount = over.amount ?? 'high';
+  const count = over.count ?? q.counts?.[q.mode]?.[amount] ?? q.count;
+  return { mode: q.mode, R: q.R, hub: q.hub, layout: q.layout, shape: q.shape, count, dotSize: q.dotSize, fov: q.fov, clearing: q.clearing,
+    near: q.near, far: q.far, depthFade: q.depthFade, depthSize: q.depthSize, jitter: { ...q.jitter }, drumRadius: q.drumRadius, drumLength: q.drumLength };
+}
+// 0.7.0：見え方の向き（前に倒れる／起き上がる）から、回転・並進の符号を決める。
+// ドラム・ホイール：rate > 0 で景色が下へ流れる（起き上がる回転）。ホイールのカメラ上部（hub = down）は上下が反転する。
+// ストリーム：前に倒れる ＝ 広がる流れ（前進）、起き上がる ＝ 縮む流れ（後退）
+export const DIR_LEVELS = { fall: '前に倒れる（ストリームは広がる）', rise: '起き上がる（ストリームは縮む）' };
+export function dirFor(level, mode, hub) {
+  if (mode === 'stream') return level === 'fall' ? 1 : -1;
+  const flip = mode === 'wheel' && hub === 'down' ? -1 : 1;
+  return (level === 'fall' ? -1 : 1) * flip;
+}
+// 0.7.0：画面の量。被覆率 = 描いた粒の面積の合計 ÷ 画面の面積（重なりは引かない）。
+// 平均の速さ = 画面に写っている粒の画面上の速さの平均。視角は 視距離 D（cm）と 1 cm あたりの px から：°/s = px/s ÷ (px/cm) ÷ D × 180/π
+// 流量 = 被覆率（%）× 平均の速さ（°/s）
+export function screenMetrics(stats, p) {
+  if (!stats) return null;
+  const pxPerCm = p?.pxPerCm || 63, D = p?.viewDistCm || 35;
+  const deg = stats.meanSpeedPx === null ? null : stats.meanSpeedPx / pxPerCm / D * 180 / Math.PI;
+  const cov = stats.coverage * 100;
+  return { dots: stats.dots, coveragePct: cov, meanSpeedPxS: stats.meanSpeedPx, meanSpeedDegS: deg, flow: deg === null ? null : cov * deg };
 }
 // 時刻 t（秒）の速さ（符号つき、＋＝前進）。tt = {mode, dir, motion, speedScale}（speedScale：静止対照は 0）
 export function rateFor(p, t, tt = {}) {

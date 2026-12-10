@@ -1,5 +1,5 @@
 // 回転軸のずれ R で統一したベクション刺激。
-//   ドラム    R = 0   : その場で回転（純粋な回転）
+//   ドラム    R = 0   : その場で回転（純粋な回転）。0.7.0 から筒の内壁（左右方向を軸にした円柱の内側）に粒を張る
 //   ホイール  R 有限  : 半径Rの円軌道（回転 + 並進）= タイヤの内側にいる感じ
 //   ストリーム R = ∞  : 並進のみ（放射状オプティカルフロー）
 // 世界は静止したドット群で、カメラだけが動く。座標は x:右, y:上, z:前。
@@ -30,7 +30,7 @@ export const REVERSE_AT = MOTION_DEFAULTS.reverseSec;
 // depthFade・depthSize は「遠いほど薄く・小さく」の度合い（1 = 0.5.0 までと同じ、0 = 距離によらず一定）。
 // jitter は視点の小さな揺れ（axis: 'none'／'vertical'／'horizontal'、ampCm：振幅 cm、periodSec：周期 秒）。
 const DEFAULTS = { mode: 'wheel', R: 3, hub: 'up', layout: 'random', shape: 'cloud', density: 2, count: null, dotSize: 2.5, fov: 90, clearing: 0.55,
-  near: 0.4, far: 9, depthFade: 1, depthSize: 1, jitter: { axis: 'none', ampCm: 0, periodSec: 1 } };
+  near: 0.4, far: 9, depthFade: 1, depthSize: 1, jitter: { axis: 'none', ampCm: 0, periodSec: 1 }, drumRadius: 1.5, drumLength: 8 };
 const LV = 10, MAXN = 40000, MAXWORLD = 45000, MAXWORLD_COUNT = 150000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -85,6 +85,17 @@ export class StimulusRenderer {
       } else {
         for (let i = 0; i < n; i++) pts.push((rnd() * 2 - 1) * hx, (rnd() * 2 - 1) * hy, ZN + rnd() * L);
       }
+    } else if (mode === 'drum') {
+      // 筒の内壁。軸は左右（x）、観測者は軸の上（原点）。半径 drumRadius、長さ drumLength（m）
+      const r = clamp(Number(cfg.drumRadius) || 1.5, 0.3, 20), Ld = clamp(Number(cfg.drumLength) || 8, 0.5, 100);
+      const fracPhi = Math.min(1, 2 * Math.atan(tV) / TAU), fracX = Math.min(1, 2 * r * tH / Ld);
+      const n = Math.min(MAXW, Math.round(nVis / Math.max(1e-3, fracPhi * fracX)));
+      if (grid) {
+        const area = TAU * r * Ld, sp = Math.sqrt(area / n), np = Math.max(8, Math.round(TAU * r / sp)), nx = Math.max(2, Math.round(Ld / sp));
+        for (let i = 0; i < np; i++) for (let j = 0; j < nx; j++) { const phi = i * TAU / np; pts.push(-Ld / 2 + (j + 0.5) * Ld / nx, r * Math.cos(phi), r * Math.sin(phi)); }
+      } else {
+        for (let i = 0; i < n; i++) { const phi = rnd() * TAU; pts.push((rnd() - 0.5) * Ld, r * Math.cos(phi), r * Math.sin(phi)); }
+      }
     } else if (mode === 'wheel' && cfg.shape === 'tube') {
       // タイヤの管。観測者は管の中心線上（半径Rの円）にいて、壁にドットが張りついている。
       const R = this.R, rt = Math.min(1.6, 0.45 * R);
@@ -119,15 +130,19 @@ export class StimulusRenderer {
     }
     this.n = pts.length / 3;
     this.w = Float32Array.from(pts);
+    // 画面上の速さを測るため、各粒の前のフレームの画面位置を持つ（0.7.0）
+    this.px = new Float32Array(this.n); this.py = new Float32Array(this.n); this.pf = new Uint32Array(this.n); this.frameNo = 1;
+    this.stats = { dots: 0, coverage: 0, meanSpeedPx: null };
     // ホイールでカメラが上部（軸がカメラの下）なら上下反転。ドラム・ストリームには位置の区別がないので反転しない
     this.flip = mode === 'wheel' && cfg.hub === 'down' ? -1 : 1;
   }
 
   emit(sx, sy, r, a) {
     const { W, H } = this;
-    if (a <= 0.03 || this.bn >= MAXN || sx < -r || sx > W + r || sy < -r || sy > H + r) return;
+    if (a <= 0.03 || this.bn >= MAXN || sx < -r || sx > W + r || sy < -r || sy > H + r) return false;
     const k = this.bn++;
     this.bx[k] = sx; this.by[k] = sy; this.br[k] = r; this.bl[k] = Math.min(LV - 1, (a * LV) | 0);
+    return true;
   }
 
   flush() {
@@ -167,6 +182,9 @@ export class StimulusRenderer {
       cyw = -this.R * c; czw = this.R * s;                   // カメラ位置（軸は原点）
     }
     const fl = this.flip, L = this.L, Z = this.Z;
+    // 画面の量（0.7.0）：描いた粒の数、被覆率 = Σπr² ÷ 画面の面積、平均の速さ = 前のフレームにも描いた粒の画面上の速さの平均（px/s）
+    const fno = ++this.frameNo, prevF = fno - 1, ppx = this.px, ppy = this.py, pf = this.pf, jump = 0.25 * Math.min(W, H);
+    let nd = 0, area = 0, vs = 0, vn = 0;
     for (let i = 0; i < n; i++) {
       const px = w[3 * i], py = w[3 * i + 1], pz = w[3 * i + 2];
       let xc = px, yc, zc;
@@ -188,8 +206,14 @@ export class StimulusRenderer {
         const rho = Math.hypot((sx - cx) / (W / 2), (sy - cy) / (H / 2));
         a *= smooth(r0, r1, rho);                            // 中央をなだらかに空ける
       }
-      this.emit(sx, sy, rad0 * (1 - sz + sz * clamp(4 / d, 0.6, 3.5)), a);
+      const rr = rad0 * (1 - sz + sz * clamp(4 / d, 0.6, 3.5));
+      if (this.emit(sx, sy, rr, a)) {
+        nd++; area += Math.PI * rr * rr;
+        if (dt > 0 && pf[i] === prevF) { const dd = Math.hypot(sx - ppx[i], sy - ppy[i]); if (dd < jump) { vs += dd / dt; vn++; } }
+        ppx[i] = sx; ppy[i] = sy; pf[i] = fno;
+      }
     }
+    this.stats = { dots: nd, coverage: area / (W * H), meanSpeedPx: vn ? vs / vn : (dt > 0 ? 0 : null) };
     this.flush();
   }
 }

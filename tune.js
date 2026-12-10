@@ -1,6 +1,6 @@
-// 刺激の調整ページ（0.6.0）。カメラ・記録は使わない。決めた値はプリセットとして端末内に保存し、実験の画面で使う。
-import { StimulusRenderer, MODES } from './stimulus.js?v=0.6.0';
-import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw } from './presets.js?v=0.6.0';
+// 刺激の調整ページ（0.6.0、0.7.0 で画面の量・パターンごとの粒の数・3 パターンの比較を追加）。カメラ・記録は使わない。決めた値はプリセットとして端末内に保存し、実験の画面で使う。
+import { StimulusRenderer, MODES } from './stimulus.js?v=0.7.0';
+import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.7.0';
 const unitOf = m => unitRaw(m) === 'deg/s' ? '°/s' : unitRaw(m);
 
 const $ = id => document.getElementById(id);
@@ -9,9 +9,12 @@ $('passage').textContent = PASSAGE;
 
 // A／B の 2 つの設定。name は読み込んだプリセットの名前、dirty はその後に変えたか
 const slots = [{ p: normalize(BASE_PRESET), name: null, dirty: false }, { p: normalize(BASE_PRESET), name: null, dirty: false }];
-let active = 0;
+let active = 0, amount = 'high';
 const cur = () => slots[active].p;
-const renderer = new StimulusRenderer($('stimulus'), renderCfg(cur()), 1);
+const cfgOf = (p, over = {}) => renderCfg(p, { amount, ...over });
+const renderer = new StimulusRenderer($('stimulus'), cfgOf(cur()), 1);
+const newAcc = () => ({ n: 0, dots: 0, cov: 0, px: 0, deg: 0, flow: 0, v: 0 });
+let acc = newAcc(), shown = null;
 let playing = true, t = 0, last = performance.now(), frames = 0, fpsAt = last, fps = 0, worst = 0;
 
 // ---- 設定欄と値の対応 ----
@@ -29,7 +32,11 @@ const FIELDS = {
   jitterAxis:  { get: p => p.jitter.axis, set: (p, v) => { p.jitter.axis = v; }, live: true },
   jitterAmp:   { get: p => p.jitter.ampCm, set: (p, v) => { p.jitter.ampCm = num(v, 0); }, live: true },
   jitterPeriod:{ get: p => p.jitter.periodSec, set: (p, v) => { p.jitter.periodSec = num(v, 1); }, live: true },
-  count:       { get: p => p.count, set: (p, v) => { p.count = clamp(Math.round(num(v, 1400)), 50, 12000); }, rebuild: true },
+  count:       { get: p => p.counts[p.mode][amount], set: (p, v) => { p.counts[p.mode][amount] = clamp(Math.round(num(v, 1400)), 10, 12000); }, rebuild: true },
+  drumRadius:  { get: p => p.drumRadius, set: (p, v) => { p.drumRadius = num(v, 1.5); }, rebuild: true },
+  drumLength:  { get: p => p.drumLength, set: (p, v) => { p.drumLength = num(v, 8); }, rebuild: true },
+  pxPerCm:     { get: p => p.pxPerCm, set: (p, v) => { p.pxPerCm = clamp(num(v, 63), 10, 200); } },
+  viewDistCm:  { get: p => p.viewDistCm, set: (p, v) => { p.viewDistCm = clamp(num(v, 35), 10, 100); } },
   dotSize:     { get: p => p.dotSize, set: (p, v) => { p.dotSize = num(v, 2.5); }, live: true },
   layout:      { get: p => p.layout, set: (p, v) => { p.layout = v; }, rebuild: true },
   shape:       { get: p => p.shape, set: (p, v) => { p.shape = v; }, rebuild: true },
@@ -53,8 +60,8 @@ function applyLook() {
   $('textArea').hidden = !p.text.show;
   $('passage').style.fontSize = p.text.sizePx + 'px';
 }
-function rebuild() { renderer.configure(renderCfg(cur())); t = 0; }
-function liveUpdate() { const c = renderCfg(cur()); Object.assign(renderer.cfg, { dotSize: c.dotSize, clearing: c.clearing, depthFade: c.depthFade, depthSize: c.depthSize, jitter: c.jitter }); }
+function rebuild() { renderer.configure(cfgOf(cur())); t = 0; }
+function liveUpdate() { const c = cfgOf(cur()); Object.assign(renderer.cfg, { dotSize: c.dotSize, clearing: c.clearing, depthFade: c.depthFade, depthSize: c.depthSize, jitter: c.jitter }); }
 
 // 設定欄に今の値を出す
 function showValues() {
@@ -65,9 +72,14 @@ function showValues() {
   $('speedAbs').value = fmt(p.speeds[m]); $('speedMax').value = fmt(p.max[m]);
   $('speedPct').value = Math.round(100 * p.speeds[m] / p.max[m]); $('speedPctV').textContent = `${Math.round(100 * p.speeds[m] / p.max[m])}%`;
   $('speedAll').textContent = '各形の速さ：' + Object.keys(MODES).map(k => `${MODES[k].label} ${fmt(p.speeds[k])} ${unitOf(k)}`).join('、');
-  $('density').value = ['500', '1400', '3500'].includes(String(p.count)) ? String(p.count) : '';
+  $('density').value = ['500', '1400', '3500'].includes(String(p.counts[m][amount])) ? String(p.counts[m][amount]) : '';
+  $('amount').value = amount; $('countWhich').textContent = `${MODES[m].label}・${amount === 'high' ? '多め' : '少なめ'}`;
+  const lv = dirFor('fall', m, p.hub) === p.dir ? 'fall' : 'rise';
+  $('dirMeaning').textContent = `見え方：${m === 'stream' ? (lv === 'fall' ? '広がる流れ（前に倒れる向き）' : '縮む流れ（起き上がる向き）') : (lv === 'fall' ? '景色が上へ流れる＝前に倒れる回転' : '景色が下へ流れる＝起き上がる回転')}`;
+  $('ruler').firstElementChild.style.width = `${5 * p.pxPerCm}px`;
+  showCompareSettings();
   for (const id of ['depthFade', 'depthSize', 'clearing']) $(id + 'V').textContent = fmt(p[id]);
-  for (const el of document.querySelectorAll('[data-for="wheel"]')) el.hidden = m !== 'wheel';
+  for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== m;
   for (const el of document.querySelectorAll('[data-motion]')) el.hidden = el.dataset.motion !== p.motion;
   for (const el of document.querySelectorAll('[data-jitter]')) el.hidden = p.jitter.axis === 'none';
   $('slotName').textContent = `${'AB'[active]}${slots[active].name ? `（${slots[active].name}${slots[active].dirty ? '・変更あり' : ''}）` : ''}`;
@@ -88,7 +100,8 @@ for (const [id, f] of Object.entries(FIELDS)) {
 $('speedAbs').addEventListener('change', () => { const p = cur(); p.speeds[p.mode] = Math.max(0, num($('speedAbs').value, 0)); changed(); });
 $('speedPct').addEventListener('input', () => { const p = cur(); p.speeds[p.mode] = p.max[p.mode] * Number($('speedPct').value) / 100; changed(); });
 $('speedMax').addEventListener('change', () => { const p = cur(); p.max[p.mode] = Math.max(0.1, num($('speedMax').value, MODES[p.mode].max)); changed(); });
-$('density').addEventListener('change', () => { if (!$('density').value) return; cur().count = Number($('density').value); rebuild(); changed(); });
+$('density').addEventListener('change', () => { if (!$('density').value) return; const p = cur(); p.counts[p.mode][amount] = Number($('density').value); rebuild(); changed(); });
+$('amount').addEventListener('change', () => { amount = $('amount').value; rebuild(); showValues(); });
 
 // ---- A／B ----
 function selectSlot(i) { active = i; rebuild(); showValues(); }
@@ -124,12 +137,17 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const loop = num($('loopSec').value, 0);
   if (playing) { t += dt; if (loop > 0 && t >= loop) { t = 0; renderer.reset(); } }
-  const p = cur(), rate = playing ? rateFor(p, t) : 0;
+  const p = cur(), onset = $('style').value === 'onset' ? Math.min(1, t / Math.max(0.1, num($('onsetSec').value, 2.5))) : 1;
+  const rate = playing ? rateFor(p, t) * onset : 0;
   renderer.draw(playing ? dt : 0, rate);
+  // 画面の量（1 秒ごとの平均）
+  const sm = screenMetrics(renderer.stats, p);
+  if (sm && playing && dt > 0) { acc.n++; acc.dots += sm.dots; acc.cov += sm.coveragePct; if (sm.meanSpeedDegS !== null) { acc.px += sm.meanSpeedPxS; acc.deg += sm.meanSpeedDegS; acc.flow += sm.flow; acc.v++; } }
   frames++; worst = Math.max(worst, now - (frame.prev ?? now)); frame.prev = now;
-  if (now - fpsAt >= 1000) { fps = frames * 1000 / (now - fpsAt); frames = 0; fpsAt = now; frame.worst = worst; worst = 0; }
+  if (now - fpsAt >= 1000) { fps = frames * 1000 / (now - fpsAt); frames = 0; fpsAt = now; frame.worst = worst; worst = 0;
+    shown = acc.n ? { dots: acc.dots / acc.n, cov: acc.cov / acc.n, px: acc.v ? acc.px / acc.v : 0, deg: acc.v ? acc.deg / acc.v : 0, flow: acc.v ? acc.flow / acc.v : 0 } : shown; acc = newAcc(); }
   $('clock').textContent = `${t.toFixed(1)} 秒`;
-  $('info').textContent = now < infoUntil ? infoMsg : `${'AB'[active]}${slots[active].name ? ' ' + slots[active].name : ''} ・ ${MODES[p.mode].label} ${p.dir > 0 ? '前進' : '後退'} ${fmt(rate)} ${unitOf(p.mode)} ・ 描画 ${fps.toFixed(0)} fps（最長 ${(frame.worst ?? 0).toFixed(0)} ms）・ 点 ${renderer.n}`;
+  $('info').textContent = now < infoUntil ? infoMsg : `${'AB'[active]}${slots[active].name ? ' ' + slots[active].name : ''} ・ ${MODES[p.mode].label} ${p.dir > 0 ? '前進' : '後退'} ${fmt(rate)} ${unitOf(p.mode)} ・ 描画 ${fps.toFixed(0)} fps（最長 ${(frame.worst ?? 0).toFixed(0)} ms）${shown ? `\n画面 ${shown.dots.toFixed(0)} 粒 ・ 平均の速さ ${shown.deg.toFixed(1)}°/s（${shown.px.toFixed(0)} px/s）・ 被覆率 ${shown.cov.toFixed(2)}% ・ 流量 ${shown.flow.toFixed(1)}` : ''}`;
   requestAnimationFrame(frame);
 }
 
@@ -138,10 +156,10 @@ const felt = []; let feltOn = false;
 $('feltBtn').addEventListener('click', () => {
   feltOn = !feltOn;
   $('feltBtn').setAttribute('aria-pressed', String(feltOn)); $('feltBtn').textContent = feltOn ? '消えた' : '感じた';
-  const s = slots[active], e = { n: felt.length + 1, kind: feltOn ? 'felt_on' : 'felt_off', t: Number(t.toFixed(3)), at: new Date().toISOString(), slot: 'AB'[active], preset: s.name ?? '', modified: s.dirty, playing, settings: clonePreset(s.p) };
+  const s = slots[active], e = { n: felt.length + 1, kind: feltOn ? 'felt_on' : 'felt_off', t: Number(t.toFixed(3)), at: new Date().toISOString(), slot: 'AB'[active], preset: s.name ?? '', modified: s.dirty, playing, settings: clonePreset(s.p), amount, style: $('style').value };
   felt.push(e);
   const li = document.createElement('li');
-  li.textContent = `${e.t.toFixed(1)} 秒 ${feltOn ? '感じた' : '消えた'} ・ ${e.slot}${e.preset ? ' ' + e.preset : ''}${e.modified ? '（変更あり）' : ''} ・ ${MODES[e.settings.mode].label} ${fmt(e.settings.speeds[e.settings.mode])} ${unitOf(e.settings.mode)} ${e.settings.motion}`;
+  li.textContent = `${e.t.toFixed(1)} 秒 ${feltOn ? '感じた' : '消えた'} ・ ${e.slot}${e.preset ? ' ' + e.preset : ''}${e.modified ? '（変更あり）' : ''} ・ ${MODES[e.settings.mode].label} ${fmt(e.settings.speeds[e.settings.mode])} ${unitOf(e.settings.mode)} ${e.amount === 'high' ? '多め' : '少なめ'} ${e.style === 'onset' ? '動き出し' : '出現'}`;
   $('feltLog').prepend(li);
 });
 // 再生をやり直したら「感じた」も戻す
@@ -151,8 +169,8 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 $('feltCsv').addEventListener('click', () => {
   if (!felt.length) { msg('記録がありません。'); return; }
-  const keys = ['n', 'kind', 't', 'at', 'slot', 'preset', 'modified', 'mode', 'dir', 'speed', 'unit', 'motion', 'count', 'jitterAxis', 'settingsJson'];
-  const rows = felt.map(e => [e.n, e.kind, e.t, e.at, e.slot, e.preset, e.modified, e.settings.mode, e.settings.dir, e.settings.speeds[e.settings.mode], unitOf(e.settings.mode), e.settings.motion, e.settings.count, e.settings.jitter.axis, JSON.stringify(e.settings)]);
+  const keys = ['n', 'kind', 't', 'at', 'slot', 'preset', 'modified', 'mode', 'dir', 'speed', 'unit', 'motion', 'count', 'jitterAxis', 'settingsJson', 'amount', 'style'];
+  const rows = felt.map(e => [e.n, e.kind, e.t, e.at, e.slot, e.preset, e.modified, e.settings.mode, e.settings.dir, e.settings.speeds[e.settings.mode], unitOf(e.settings.mode), e.settings.motion, e.settings.counts[e.settings.mode][e.amount], e.settings.jitter.axis, JSON.stringify(e.settings), e.amount, e.style]);
   download(`vection-tune-felt-${stamp()}.csv`, '﻿' + [keys, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
 });
 $('feltClear').addEventListener('click', () => { if (felt.length && confirm('「感じた」の記録を消しますか？')) { felt.length = 0; $('feltLog').replaceChildren(); } });
@@ -191,4 +209,29 @@ $('presetImport').addEventListener('change', async () => {
   $('presetImport').value = '';
 });
 
-showPresets(); showValues(); keepAwake(); requestAnimationFrame(frame);
+// ---- 3 パターンの比較：画面と同じ大きさの見えないキャンバスで、各パターン×量を 1.5 秒ぶん描いて測る ----
+const cmp = {};
+function showCompareSettings() {
+  const p = cur(), f = v => v === undefined || v === null ? '—' : v;
+  const row = m => { const lo = cmp[m + '/low'], hi = cmp[m + '/high'];
+    return `<tr><td>${MODES[m].label}</td><td>${fmt(p.speeds[m])} ${unitOf(m)}</td><td>${p.counts[m].low}／${p.counts[m].high}</td><td>${f(lo?.dots)}／${f(hi?.dots)}</td><td>${f(hi?.deg)}</td><td>${f(lo?.cov)}／${f(hi?.cov)}</td><td>${f(lo?.flow)}／${f(hi?.flow)}</td></tr>`; };
+  $('cmpTable').innerHTML = '<tr><th>パターン</th><th>速さ</th><th>設定の数 少／多</th><th>画面の粒 少／多</th><th>平均 °/s</th><th>被覆率 % 少／多</th><th>流量 少／多</th></tr>' + Object.keys(MODES).map(row).join('');
+}
+function measureAll() {
+  const p = cur(), cv = document.createElement('canvas');
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;visibility:hidden;pointer-events:none';
+  $('stage').append(cv);
+  try {
+    for (const m of Object.keys(MODES)) for (const a of ['low', 'high']) {
+      const r = new StimulusRenderer(cv, renderCfg(p, { mode: m, amount: a }), 1), rate = Math.abs(p.speeds[m]);
+      let n = 0, dots = 0, cov = 0, deg = 0, flow = 0;
+      for (let k = 0; k < 91; k++) { r.draw(1 / 60, rate); if (!k) continue; const sm = screenMetrics(r.stats, p); n++; dots += sm.dots; cov += sm.coveragePct; deg += sm.meanSpeedDegS ?? 0; flow += sm.flow ?? 0; }
+      cmp[m + '/' + a] = { dots: Math.round(dots / n), cov: (cov / n).toFixed(2), deg: (deg / n).toFixed(1), flow: (flow / n).toFixed(1) };
+    }
+  } finally { cv.remove(); }
+  $('cmpNote').textContent = `測った条件：今の ${'AB'[active]} の設定、画面 ${Math.round(renderer.W)}×${Math.round(renderer.H)} px、等速、1.5 秒の平均（${new Date().toLocaleTimeString()}）。速さ・粒の数を変えたら測り直してください。`;
+  showCompareSettings();
+}
+$('cmpRun').addEventListener('click', measureAll);
+
+showPresets(); showValues(); measureAll(); keepAwake(); requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-# posture-vection-lab 0.6.0 記録形式（同期・自動提示・推定CVA・練習・プリセット）
+# posture-vection-lab 0.7.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -133,3 +133,46 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
 
 ### プリセットの形式（`S-20261209`）
 `mode`、`dir`、`hub`、`R`、`speeds`（形ごとの速さ：`drum`・`wheel` °/s、`stream` m/s）、`max`（% の 100% にあたる値）、`motion`、`motionParams`（`accelStart` 0〜1、`accelSec`、`reverseSec`、`oscPeriod`）、`jitter`（`axis` none／vertical／horizontal、`ampCm`、`periodSec`）、`count`（見える範囲のドット数）、`dotSize`、`layout`、`shape`、`near`、`far`、`depthFade`、`depthSize`、`fov`、`clearing`、`blend`（difference／normal）、`text`（`show`、`sizePx`）。端末内の保存先は localStorage の `posture-vection-lab.presets.v1`。
+
+## 0.7.0 で足したもの（V1 28 試行・画面の量）
+
+列・キーは追加だけ。
+
+### フレームの列
+| 列 | 中身 |
+|---|---|
+| `stimulusStyle` | 提示のしかた `appear`（出現）／`onset`（動き出し）。28 試行の V1 とその練習のみ |
+| `stimulusAmount` | 量 `low`／`high` |
+| `stimulusDirLevel` | 向き `fall`（前に倒れる・ストリームは広がる）／`rise`（起き上がる・縮む） |
+| `screenDots` | 直前の描画で画面に写っていた粒の数（粒を出していない段階は空） |
+| `screenCoveragePct` | 被覆率（%）＝ Σπr² ÷ 画面の面積 × 100 |
+| `screenMeanSpeedDegS` | 平均の速さ（°/s）＝ 平均の px/s ÷ px/cm ÷ 視距離 cm × 180/π |
+| `screenFlow` | 流量 ＝ 被覆率（%）× 平均の速さ（°/s） |
+
+`experimentPhase` に `question`（質問）、`break`（休憩）が増えた。
+
+### イベント
+| type | 主なキー | 意味 |
+|---|---|---|
+| `stimulus_start` | 追加：`style`、`amount`、`dirLevel`、`dirLevelLabel`、`onsetSec`、`isStatic`、`count`（その試行の粒の数の設定） | 28 試行の V1。`dir` はアプリが向きから決めた符号 |
+| `stimulus_end` | 追加：`screen` `{frames, dotsMean, coveragePctMean, meanSpeedDegSMean, flowMean, steadyFrames, steadyDotsMean, steadyCoveragePctMean, steadyMeanSpeedDegSMean}` | 提示中の画面の量の平均。steady は動き出しの加速が終わったあと |
+| `presentation_sample` | 追加：`screen` `{dots, coveragePct, meanSpeedPxS, meanSpeedDegS, flow}` | 1 秒ごと |
+| `question_answer` | `question`（`q1`／`q2`）、`value`、`trialId` | 質問のボタンを押した（押し直しも記録） |
+| `trial_questions` | `questionsId`（`Q-20261209`）、`trialId`、`label`、`q1`、`q2`、`q1Ms`、`q2Ms`、`timedOut`、`q2Text` | 質問の確定。答えなしは null |
+| `break_start`／`break_end` | `afterTrial`、`seconds`／`value`、`decision` | 14 試行目のあとの休憩 |
+| `sickness_rating` | `value`（0〜10）、`question`、`durationMs` | 気分の悪さ |
+| `sickness_decision` | `decision`（`continue`／`stop`）、`value` | 7 以上のときの実験者の選択。`stop` なら `experiment_end.reason = sickness_stop` |
+
+28 試行の V1 のラベル：`<パターン>_<fall|rise>_<low|high>_<appear|onset>`（例 `wheel_rise_low_onset`）、静止は `static_<appear|onset>_<low|high>`。旧い組み方のラベルは変えていない。
+
+### `meta.experiment`
+| キー | 中身 |
+|---|---|
+| `v1Design` | 28 試行のとき：要因と水準、静止対照、順番の決まり、`stimSeconds`、`onsetSec`、`questions`（文と選択肢）、`break` |
+| `answers` | 試行ごとの質問の答え（`trial_questions` と同じ中身、`practice` 付き） |
+| `sickness` | `{value, valueMs, decision, shownAt}` |
+| `config.v1Set` | `v28`（既定）／`full`／`short` |
+| `config.onsetSec` | 動き出しの加速の時間（秒） |
+
+### プリセットに足したもの
+`counts`（パターンごとの `{low, high}`）、`drumRadius`、`drumLength`（m）、`pxPerCm`、`viewDistCm`。`count` は旧版との互換のために残す（0.6.0 のプリセットを読むとき、`count` を「多め」、その半分を「少なめ」にする）。
