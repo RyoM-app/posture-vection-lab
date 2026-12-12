@@ -18,7 +18,7 @@ function settings(skipId){
  c.subjectId=c.subjectId.trim();c.runLabel=c.runLabel.trim();
  if(!skipId&&['v1','v2'].includes(c.runMode)){
   if(!/^[A-Za-z0-9_-]{1,16}$/.test(c.subjectId))throw Error('被験者IDを英数字・ハイフン・アンダースコアで入力してください（例：P01）。');
-  if(!/^[A-Za-z0-9_-]{0,16}$/.test(c.runLabel))throw Error('回の名前は英数字・ハイフン・アンダースコアで入力してください（例：fixed1）。');
+  if(!/^[A-Za-z0-9_-]{0,16}$/.test(c.runLabel))throw Error('何回目かは英数字・ハイフン・アンダースコアで入力してください（例：1）。空欄でもかまいません。');
  }
  return c;
 }
