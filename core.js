@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,IRIS_POINTS} from './geometry.js?v=0.9.3';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.9.3';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.9.4';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.9.4';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.9.3';
+const APP_VERSION='vection-0.9.4';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -85,6 +85,7 @@ function permissionsFromClick(){
   });
 }
 
+const IMU_FB={maxAgeMs:250,gravityLowPass:.2},dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 window.addEventListener('deviceorientation',e=>{
   if(!state.running&&!state.starting)return;
   const o={t:performance.now(),eventTimestamp:e.timeStamp,alpha:n(e.alpha),beta:n(e.beta),gamma:n(e.gamma),absolute:!!e.absolute};
@@ -95,6 +96,9 @@ window.addEventListener('devicemotion',e=>{
   if(!state.running&&!state.starting)return;
   const vector=v=>({x:n(v?.x),y:n(v?.y),z:n(v?.z)});
   const m={t:performance.now(),eventTimestamp:e.timeStamp,interval:n(e.interval),acceleration:vector(e.acceleration),includingGravity:vector(e.accelerationIncludingGravity),rotationRate:{alpha:n(e.rotationRate?.alpha),beta:n(e.rotationRate?.beta),gamma:n(e.rotationRate?.gamma)}};
+  // 0.9.4：posture-lab 0.2.0 と同じ予備の経路。方向（deviceorientation）が止まったときは、加速度の重力成分（指数平滑）から上向きを求める
+  const g=m.includingGravity;
+  if([g.x,g.y,g.z].every(Number.isFinite)&&(g.x||g.y||g.z)){const a=IMU_FB.gravityLowPass,lp=state.gravLP;state.gravLP=lp?{x:lp.x+a*(g.x-lp.x),y:lp.y+a*(g.y-lp.y),z:lp.z+a*(g.z-lp.z)}:{...g};m.gravityLP={...state.gravLP};}
   state.motion=m;
   if(state.recording)state.session.motion.push(m);
 });
@@ -172,7 +176,7 @@ function stop(){
   clearTimeout(state.timer);state.worker?.terminate();state.worker=null;state.detector?.close();state.detector=null;
   state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;video.srcObject=null;
   state.wake?.release().catch(()=>{});state.wake=null;
-  state.orientation=null;state.motion=null;state.baseline=null;state.calibration=null;
+  state.orientation=null;state.motion=null;state.gravLP=null;state.gravSign=undefined;state.gravSignSource=undefined;state.baseline=null;state.calibration=null;
   for(const id of ['stop','baseline','calibrate','clearCalibration','record','retryImu'])$(id).disabled=true;
   $('start').disabled=false;$('previewHint').style.display='grid';$('cameraStatus').textContent='カメラ：停止';$('imuStatus').textContent='IMU：停止';$('modelStatus').textContent='顔推定：停止';
   $('baselineStatus').textContent='基準姿勢：未設定';$('calibrationStatus').textContent='距離校正：未設定';
@@ -215,13 +219,19 @@ function consume(result,p){
   const portraitFrame=Math.abs(p.angle%180)<1;
   const faceValid=!!pose&&Math.abs(pose.yaw)<=25&&Math.abs(pose.pitch)<=40&&Math.abs(pose.roll)<=25&&portraitFrame;
   const irisValid=faceValid&&!!iris?.valid;
-  const head=faceValid&&fresh?headInclination(pose,p.o):null;
+  // 0.9.4：IMU の 2 つの経路（posture-lab と同じ）。方向が新しければ今までどおり、止まっていれば重力から
+  const mAge=p.m?p.t-p.m.t:null,mFresh=mAge!==null&&mAge>=0&&mAge<=IMU_FB.maxAgeMs&&!!p.m.gravityLP;
+  const upO=fresh?upFromOrientation(p.o):null;
+  if(upO&&mFresh){const g=p.m.gravityLP,nm=Math.hypot(g.x,g.y,g.z);state.gravSign=dot3([g.x/nm,g.y/nm,g.z/nm],upO)>=0?1:-1;state.gravSignSource='orientation';}
+  else if(mFresh&&state.gravSign===undefined){state.gravSign=p.m.gravityLP.y<0?-1:1;state.gravSignSource='portrait-assumption';}   // 縦向き・上が上の前提
+  const upM=mFresh?upFromGravity(p.m.gravityLP,state.gravSign??1):null,up=upO??upM,imuSource=upO?'orientation':upM?'motion':null;
+  const head=faceValid&&fresh?headInclination(pose,p.o):faceValid&&upM?headInclinationFromUp(pose,upM):null;
   const cfg=config(),f=canvas.width/(2*Math.tan(rad(cfg.hfov)/2));
   const z=irisValid?(state.calibration?state.calibration.k/iris.p:f*cfg.irisMm/iris.p/10):null;
   const ratio=irisValid&&state.baseline?state.baseline.irisPx/iris.p*100:null;
   const delta=head!==null&&state.baseline?.head!==null&&state.baseline?.head!==undefined?head-state.baseline.head:null;
   const row={t:p.t,wall_ms:wallMs(p.t),processedAt:now,videoTime:p.videoTime,inferenceMs:result.inferenceMs,deliveryMs:now-p.t,
-    width:canvas.width,height:canvas.height,screenAngle:p.angle,faceDetected:!!pose,faceValid,irisValid,imuValid:fresh&&portraitFrame,
+    width:canvas.width,height:canvas.height,screenAngle:p.angle,faceDetected:!!pose,faceValid,irisValid,imuValid:(fresh||!!upM)&&portraitFrame,
     orientationReceivedAt:p.o?.t??null,orientationEventTimestamp:p.o?.eventTimestamp??null,imuAgeMs:age,
     alpha:p.o?.alpha??null,beta:p.o?.beta??null,gamma:p.o?.gamma??null,
     motionReceivedAt:p.m?.t??null,ax:p.m?.acceleration.x??null,ay:p.m?.acceleration.y??null,az:p.m?.acceleration.z??null,
@@ -232,16 +242,17 @@ function consume(result,p){
     eyeX:iris?.center[0]??null,eyeY:iris?.center[1]??null,distanceCm:z,distanceRatioPercent:ratio,
     distanceMode:state.calibration?'one-point-calibrated':'assumed-fov',...cfg,matrix:pose?.matrix??null,matrixColumnMajor:pose?.columnMajor??null};
   // 0.5.0：推定 CVA に要る値と推定値（列は最後に追加）
-  const upO=fresh?upFromOrientation(p.o):null,stand=isStand(),bUp=state.baseline?.up??null;
-  const hRaw=pose&&portraitFrame&&upO?headInclinationFromUp(pose,upO):null;              // 有効範囲外の顔の向きでも計算する（posture-lab の headInclinationRaw）
+  const stand=isStand(),bUp=state.baseline?.up??null;
+  const hRaw=pose&&portraitFrame&&up?headInclinationFromUp(pose,up):null;              // 有効範囲外の顔の向きでも計算する（posture-lab の headInclinationRaw）
   const hFixed=stand&&bUp&&pose&&portraitFrame?headInclinationFromUp(pose,bUp):null;     // 固定：基準時の上向きで補う（IMU が途切れても出る）
-  const fc=focal(),tilt=deviceTilt(upO??(stand?bUp:null)),occ=irisOcclusion(iris?.open,state.baseline?.eyeOpenMinMedian);
+  const fc=focal(),tilt=deviceTilt(up??(stand?bUp:null)),occ=irisOcclusion(iris?.open,state.baseline?.eyeOpenMinMedian);
   const zf=iris&&iris.p>0?fc.f*IRIS_MM/iris.p/10:null;
   const ex=iris?iris.center[0]*canvas.width-canvas.width/2:null,ey=iris?iris.center[1]*canvas.height-canvas.height/2:null;
   Object.assign(row,{focalPx:fc.f,focalSource:fc.source,zFocalCm:zf,eyeOffsetXPx:ex,eyeOffsetYPx:ey,eyeOffsetYCm:zf!==null?ey*zf/fc.f:null,
     deviceTiltLRDeg:tilt?.lr??null,deviceTiltFBDeg:tilt?.fb??null,headInclinationRaw:hRaw,headInclinationFixedUp:hFixed,
-    upX:upO?.[0]??null,upY:upO?.[1]??null,upZ:upO?.[2]??null,eyeOpenMin:iris?.open??null,irisOccluded:occ.occluded,
+    upX:up?.[0]??null,upY:up?.[1]??null,upZ:up?.[2]??null,eyeOpenMin:iris?.open??null,irisOccluded:occ.occluded,
     ...Object.fromEntries(IRIS_POINTS.flatMap(i=>[[`iris${i}X`,iris?.points[i][0]??null],[`iris${i}Y`,iris?.points[i][1]??null]]))});
+  Object.assign(row,{imuSource,motionAgeMs:mAge,gravitySign:state.gravSign??null,gravitySignSource:state.gravSignSource??null});   // 0.9.4
   const eo=estimator().frame(p.t,estInput(row,estHColumn()));
   Object.assign(row,eo,{cvaDelta:eo.cvaEstSmooth===null?null:eo.cvaEstSmooth-EST.cva0Deg});
   window.dispatchEvent(new CustomEvent('posture-frame',{detail:row}));
@@ -263,7 +274,7 @@ function consume(result,p){
   $('rotationRate').textContent=[row.rotationAlpha,row.rotationBeta,row.rotationGamma].map(x=>fmt(x)).join(' / ');
   $('iris').textContent=`${fmt(iris?.left,2)} / ${fmt(iris?.right,2)}`;
   $('imuAge').textContent=age===null?'—':`${fmt(age,0)} ms`;$('latency').textContent=`${fmt(result.inferenceMs,0)} ms`;
-  $('imuStatus').textContent=fresh?'IMU：方向を受信中':'IMU：方向未受信／遅延';
+  $('imuStatus').textContent=fresh?'IMU：方向を受信中':upM?'IMU：加速度から推定中（方向は未受信）':'IMU：方向未受信／遅延';
   $('baseline').disabled=!irisValid||!!state.collect||state.recording||state.recordStarting;
   $('calibrate').disabled=!irisValid||!!state.collect||state.recording||state.recordStarting;
   $('clearCalibration').disabled=!state.calibration||state.recording||state.recordStarting||!!state.collect;

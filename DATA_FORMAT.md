@@ -1,4 +1,4 @@
-# posture-vection-lab 0.9.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.9.4 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -198,3 +198,9 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
   - `irisOccludedPct`：虹彩が隠れていたフレームの割合（%）
   - `fbOK`・`lrOK`・`eyeOK`・`distanceOK`・`irisOK`：中央値が許容内か（`irisOK` は隠れが 50% 未満）
   - `passedAtStart`：基準姿勢を始めたときに「設置 OK」だったか。`liveAtStart`：そのときの表示の値と判定
+
+## 0.9.4 で足したもの（フレームの列、行の最後）
+- `imuSource`：上向きを何から求めたか。`orientation`（方向）／`motion`（加速度の重力成分、予備の経路）／null
+- `motionAgeMs`：加速度の値の古さ（ms）
+- `gravitySign`・`gravitySignSource`：重力の符号と、その決め方（`orientation`＝方向に合わせた／`portrait-assumption`＝縦向き・上が上と仮定）
+- `imuValid` は、方向か予備の経路のどちらかが使えれば true（0.9.3 までは方向だけ）。`upX`・`upY`・`upZ` も予備の経路の値が入る
