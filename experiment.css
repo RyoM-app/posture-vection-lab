@@ -107,3 +107,6 @@ details.more{margin:12px 0}details.more summary{font-size:13px}
 .setup-v1.big #setupV1Status{order:-1;font-size:26px;margin:0;padding:6px}
 body.setup-big{overflow:hidden}
 body.in-experiment .setup-v1.big{display:none}
+
+/* 0.9.1：映像はキャンバスに描くので、video 要素は見えなくする（推定のために再生は続ける） */
+.preview video{opacity:0}

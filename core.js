@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,IRIS_POINTS} from './geometry.js?v=0.9.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.9.0';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,IRIS_POINTS} from './geometry.js?v=0.9.1';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.9.1';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.9.0';
+const APP_VERSION='vection-0.9.1';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -272,6 +272,8 @@ function consume(result,p){
 }
 function draw(lm){
   ctx.clearRect(0,0,canvas.width,canvas.height);
+  // 0.9.1：映像も同じキャンバスに描く（iPhone の Safari で、video 要素の映像が枠より小さく描かれ、印とずれたため）
+  if(video.videoWidth)try{ctx.drawImage(video,0,0,canvas.width,canvas.height);}catch{}
   if(!lm)return;
   ctx.strokeStyle='#70f0cf';ctx.lineWidth=Math.max(1,canvas.width/400);
   for(const indices of [[469,470,471,472],[474,475,476,477]]){ctx.beginPath();indices.forEach((i,j)=>{const p=lm[i];if(p)j?ctx.lineTo(p.x*canvas.width,p.y*canvas.height):ctx.moveTo(p.x*canvas.width,p.y*canvas.height);});ctx.closePath();ctx.stroke();}
