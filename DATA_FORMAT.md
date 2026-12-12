@@ -1,4 +1,4 @@
-# posture-vection-lab 0.8.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.9.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -189,3 +189,12 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
 - V2 の `stimulus_start`：`style`、`amount`、`onsetSec`、`isStatic` が入る（V1 の 28 試行と同じ欄）
 - プリセット：`amount`（low／high）、`style`（appear／onset）、`onsetSec`。役割 `roles.v2`（V2 用）
 - 設定 `v2Intro` の意味：`v2only` = V1 への参加あり、`full` = なし（空は不可）
+
+## 0.9.0 で足したもの
+- `meta.setup`（と `meta.baseline.setup`）：端末の条件が「固定」のとき、基準姿勢の 5 秒の設置の値。手持ちでは `null`。
+  - `purpose`：`v1_stand`（V1）／`stand`（ほかのモード）。`version`：`S-20261212`
+  - `targets`：`fbDeg`（40）、`lrDeg`（0）、`distanceCm`（35）、`tiltTolDeg`（2）、`eyeTolCm`（2）、`distanceTolCm`（2）
+  - `tiltFBDeg`・`tiltLRDeg`・`eyeOffsetYCm`・`distanceCm`：5 秒の中央値。`distanceSource`：`zFocalCm` か `zIpdCm`（基準の前なので通常は `zFocalCm`）
+  - `irisOccludedPct`：虹彩が隠れていたフレームの割合（%）
+  - `fbOK`・`lrOK`・`eyeOK`・`distanceOK`・`irisOK`：中央値が許容内か（`irisOK` は隠れが 50% 未満）
+  - `passedAtStart`：基準姿勢を始めたときに「設置 OK」だったか。`liveAtStart`：そのときの表示の値と判定

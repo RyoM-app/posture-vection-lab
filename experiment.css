@@ -80,3 +80,30 @@ details.more{margin:12px 0}details.more summary{font-size:13px}
 .overlay .warn{font-size:18px;font-weight:700;color:#ffd27a;text-align:center}
 #experimentStage.no-intensity #sensation,#experimentStage.no-intensity .throttle-end,#experimentStage.no-intensity #sensationValue{display:none}
 #experimentStage.no-intensity #feltPanel{height:auto}
+
+/* 0.9.0：V1 用のスタンドの設置補助（被験者が椅子を直しながら読める大きさ） */
+.setup-v1{border:2px solid #c7e6db;background:#f6fbf9;border-radius:14px;padding:12px;margin:0 0 14px}
+.su-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:17px}
+.su-head button{min-height:44px}
+.su-note{font-size:13px;color:#46636c}
+.su-grid{display:grid;gap:8px}
+.su-item{display:grid;grid-template-columns:1fr auto;grid-template-areas:"label value" "hint hint";align-items:baseline;gap:2px 10px;padding:10px 12px;border-radius:12px;border:2px solid #d5e0e3;background:#fff}
+.su-item span{grid-area:label;font-size:15px;color:#46636c}
+.su-item b{grid-area:value;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.2}
+.su-item small{grid-area:hint;font-size:20px;font-weight:650;line-height:1.35}
+.su-item.ok{border-color:#2f9e6e;background:#e6f6ee}.su-item.ok b,.su-item.ok small{color:#17734c}
+.su-item.ng{border-color:#d0573c;background:#fdeee9}.su-item.ng b,.su-item.ng small{color:#a83a22}
+#setupV1Status{font-size:22px;font-weight:750;text-align:center;margin:12px 0 4px;padding:10px;border-radius:12px;background:#fdeee9;color:#a83a22}
+#setupV1Status.ok{background:#2f9e6e;color:#fff}
+.su-targets{margin-top:8px}
+#baselineText.v1-stand{font-size:20px;font-weight:700;line-height:1.5;color:#16323c;background:#fff8e3;border-radius:10px;padding:10px 12px}
+/* 「大きく表示」：画面いっぱいに出す */
+.setup-v1.big{position:fixed;inset:0;z-index:50;margin:0;border-radius:0;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+.setup-v1.big .su-note,.setup-v1.big .su-targets{display:none}
+.setup-v1.big{display:flex;flex-direction:column;gap:6px}
+.setup-v1.big .su-grid{gap:6px}
+.setup-v1.big .su-item{padding:6px 10px}
+.setup-v1.big .su-item b{font-size:36px}.setup-v1.big .su-item small{font-size:24px}.setup-v1.big .su-item span{font-size:16px}
+.setup-v1.big #setupV1Status{order:-1;font-size:26px;margin:0;padding:6px}
+body.setup-big{overflow:hidden}
+body.in-experiment .setup-v1.big{display:none}

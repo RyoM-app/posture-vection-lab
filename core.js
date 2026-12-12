@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,IRIS_POINTS} from './geometry.js?v=0.8.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.8.0';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,IRIS_POINTS} from './geometry.js?v=0.9.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.9.0';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.8.0';
+const APP_VERSION='vection-0.9.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -308,7 +308,7 @@ function collectFrame(row){
     const md=k=>{const v=rows.map(r=>r[k]).filter(x=>x!==null&&x!==undefined);return v.length?median(v):null;};
     const uv=['upX','upY','upZ'].map(md),un=uv.every(x=>x!==null)?Math.hypot(...uv):0;
     const eb=makeBaseline(rows.map(r=>estInput(r,'headInclinationRaw')),'button_baseline');
-    state.baseline={t:performance.now(),irisPx,head,frames:rows.length,validImuFrames:heads.length,...config(),up:un>0?uv.map(x=>x/un):null,eyeOpenMinMedian:md('eyeOpenMin'),est:eb&&eb.ok?eb:null};
+    state.baseline={t:performance.now(),irisPx,head,frames:rows.length,validImuFrames:heads.length,...config(),up:un>0?uv.map(x=>x/un):null,eyeOpenMinMedian:md('eyeOpenMin'),est:eb&&eb.ok?eb:null,setup:window.__vectionSetup?.summarize(rows)??null};   // 0.9.0：固定のとき、基準姿勢の5秒の設置の値（傾き・目の上下・距離・虹彩）
     $('baselineStatus').textContent=head===null?'基準取得済み。ただしIMU不足のため距離比のみ。IMU許可後に取り直してください。':`基準取得済み（${rows.length}フレーム）。表示を基準からの変化に切り替えました。`;
     status(head===null?'基準の距離比を記録しました。頭部補正にはIMUの受信が必要です。':'基準を記録しました。姿勢や端末の向きをゆっくり変えてください。');
   }else{
@@ -424,7 +424,7 @@ function beginSession(){
   const id=subject.id?`${subject.id}_${subject.run||'run'}_vection_${stamp}`:`posture-vection-${stamp}`;
   // Date.now() と performance.now() を続けて読み、wall_ms の基準にする。
   const clock={dateNowMs:Date.now(),perfNowMs:performance.now(),timeOrigin:performance.timeOrigin};
-  state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},distanceCalibration:state.calibration?{...state.calibration}:null,estimate:estimateMeta(),
+  state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},setup:state.baseline?.setup??null,distanceCalibration:state.calibration?{...state.calibration}:null,estimate:estimateMeta(),
     units:{time:'milliseconds relative to performance.timeOrigin',wall_ms:'Unix epoch ms = clock.dateNowMs + (t - clock.perfNowMs); same formula as CVA camera',videoTime:'seconds in video timeline; not hardware exposure timestamp',angles:'degrees',distance:'cm',iris:'source image px',acceleration:'m/s^2',rotationRate:'deg/s'},
     limitations:['unvalidated prototype','portrait front camera only','orientation matched by latest receive time, not hardware synchronization','provisional CVA model is not an observed anatomical CVA','iris distance does not separate phone motion from head motion'],qualityRules:{orientationMaxAgeMs:250,yawMaxDeg:25,pitchMaxDeg:40,rollMaxDeg:25,irisMinPx:5,minEyeAspectRatio:.12,minLeftRightRatio:.65}},frames:[],motion:[],orientation:[],events:[]};
   state.saved={frames:0,motion:0,orientation:0,events:0};state.chunk=1;
