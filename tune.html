@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151d">
   <title>姿勢・ベクションラボ — 刺激の調整</title>
-  <link rel="stylesheet" href="tune.css?v=0.9.1">
+  <link rel="stylesheet" href="tune.css?v=0.9.2">
 </head>
 <body>
 <section id="stage" aria-label="刺激">
@@ -24,7 +24,7 @@
 </section>
 
 <aside id="panel" aria-label="刺激の設定">
-  <p class="head">刺激の調整 <small>0.9.1 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
+  <p class="head">刺激の調整 <small>0.9.2 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
   <p class="note">変えた値はすぐに反映されます。<b id="slotName">A</b> を編集中。A／B で 2 つの設定を切り替えて見比べられます。</p>
 
   <fieldset><legend>形と向き</legend>
@@ -91,7 +91,7 @@
 
   <fieldset><legend>再生</legend>
     <label>提示のしかた（V2 用のプリセットではこの値で提示）<select id="style"><option value="appear">出現（最初から決めた速さ）</option><option value="onset">動き出し（0 から加速）</option></select></label>
-    <label>動き出しの加速の時間（秒）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5" value="2.5"></label>
+    <label>動き出しの加速の時間（秒・本番の基準は V1 の、V2 用は V2 の加速に使う）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5" value="2.5"></label>
     <label>自動で最初から（秒、0 = しない）<input id="loopSec" type="number" min="0" max="300" step="1" value="0"></label>
     <div class="row"><button id="copyAB">いまの設定をもう一方にコピー</button><button id="resetDefault">既定値に戻す</button></div>
   </fieldset>
@@ -111,6 +111,6 @@
     <ol id="feltLog" reversed></ol>
   </fieldset>
 </aside>
-<script type="module" src="tune.js?v=0.9.1"></script>
+<script type="module" src="tune.js?v=0.9.2"></script>
 </body>
 </html>

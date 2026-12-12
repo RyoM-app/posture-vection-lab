@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102c36">
   <title>姿勢・ベクションラボ — 実験用プロトタイプ</title>
-  <link rel="stylesheet" href="styles.css?v=0.9.1">
-<link rel="stylesheet" href="experiment.css?v=0.9.1">
+  <link rel="stylesheet" href="styles.css?v=0.9.2">
+<link rel="stylesheet" href="experiment.css?v=0.9.2">
 </head>
 <body>
 <main>
-  <header><div><span class="eyebrow">POSTURE × VECTION · 0.9.1</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
+  <header><div><span class="eyebrow">POSTURE × VECTION · 0.9.2</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
   <p class="intro">前面カメラと端末の動きから、基準姿勢からの変化を記録します。縦持ち・着座で使用してください。</p>
   <section class="card setup">
     <h2>1 <span>カメラとセンサーを開始</span></h2>
@@ -66,28 +66,29 @@
 <div class="settings-grid main-settings participant">
 <label>被験者ID（例：P01）<input id="subjectId" type="text" maxlength="16" autocomplete="off" placeholder="P01"></label>
 <label>何回目か（空欄でよい・例：1）<input id="runLabel" type="text" maxlength="16" autocomplete="off" placeholder="1"></label>
-<label>端末の条件<select id="subjectCondition"><option value="fixed">固定（スタンド）</option><option value="handheld">手持ち</option></select></label>
 <label>耳珠〜C7の長さ L（cm・空欄なら15）<input id="estL" type="number" inputmode="decimal" min="5" max="30" step="0.1" autocomplete="off" placeholder="15"></label>
 <label>メモ（任意）<input id="subjectMemo" type="text" maxlength="200" autocomplete="off"></label>
+<label>実験モード<select id="runMode"><option value="v1">V1 条件比較（自動）</option><option value="v2">V2 姿勢連動の介入（自動・3ブロック）</option><option value="adaptive">姿勢逸脱で提示（手動・旧）</option><option value="random">ランダム比較テスト（手動・旧）</option></select></label>
+<label id="practiceLabel">説明・見本・練習（V1）<select id="practice"><option value="1">あり</option><option value="0">なし</option></select></label>
+<label id="v2IntroLabel">V2 の前の説明<select id="v2Intro"><option value="">選んでください</option><option value="v2only">短い説明だけ（V1 に参加した人）</option><option value="full">説明・見本・練習から（V1 に参加していない人）</option></select></label>
+<label id="condLabel">端末の条件<select id="subjectCondition"><option value="fixed">固定（スタンド）</option><option value="handheld">手持ち</option></select></label>
+<p class="note" id="condNote">端末の条件：V1 は固定（スタンド）、V2 は手持ちに自動で決まります。形・向き・速さなどは調整ページのプリセットから取ります。</p>
 </div>
 <div class="settings-grid main-settings">
-<label>形<select id="mode"><option value="wheel">ホイール（タイヤの内側）</option><option value="drum">ドラム（その場で回転）</option><option value="stream">ストリーム（放射状）</option></select></label>
-<label>向き<select id="direction"><option value="1">前進</option><option value="-1">後退</option></select></label>
-<label>速さ（%）<input id="speed" type="range" min="0" max="100" step="5" value="50"></label>
-<label>密度<select id="density"><option value="1">疎</option><option value="2" selected>中</option><option value="3">密</option></select></label>
-<label>動き方<select id="motion"><option value="const">等速</option><option value="accel">加速（6秒で最大へ）</option><option value="reverse">急反転（4秒で逆向き）</option><option value="osc">往復（周期4秒）</option></select></label>
-<label>実験モード<select id="runMode"><option value="v1">V1 条件比較（自動）</option><option value="v2">V2 姿勢連動の介入（自動・3ブロック）</option><option value="adaptive">姿勢逸脱で提示（手動・旧）</option><option value="random">ランダム比較テスト（手動・旧）</option></select></label>
-<label>V1 の試行<select id="v1Set"><option value="v28" selected>28試行（パターン3×向き2×量2×提示2＋静止4、約12.5分）</option><option value="full">旧：20試行（0.6.0 まで）</option><option value="short">旧：短縮12試行（0.6.0 まで）</option></select></label>
-<label>動き出しの加速の時間（秒・V1）<input id="onsetSec" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" value="2.5"></label>
-<label>説明・見本・練習（V1 の前）<select id="practice"><option value="1">あり</option><option value="0">なし</option></select></label>
-<label>V1 への参加（V2）<select id="v2Intro"><option value="">選んでください</option><option value="v2only">あり（V2 の説明だけ）</option><option value="full">なし（説明・見本・練習・確認から）</option></select></label>
-<label>V2 のブロックの順番（ラテン方格）<select id="latinOrder"><option value="auto">被験者番号から自動（(n−1) mod 6）</option><option value="0">0：ベクション→静止→なし</option><option value="1">1：ベクション→なし→静止</option><option value="2">2：静止→ベクション→なし</option><option value="3">3：静止→なし→ベクション</option><option value="4">4：なし→ベクション→静止</option><option value="5">5：なし→静止→ベクション</option></select></label>
-<label>V2 の刺激（実験者用：通常は「V2 用」のまま）<select id="v2Preset"><option value="">V2 用</option></select></label>
+<label class="legacy-stim">形<select id="mode"><option value="wheel">ホイール（タイヤの内側）</option><option value="drum">ドラム（その場で回転）</option><option value="stream">ストリーム（放射状）</option></select></label>
+<label class="legacy-stim">向き<select id="direction"><option value="1">前進</option><option value="-1">後退</option></select></label>
+<label class="legacy-stim">速さ（%）<input id="speed" type="range" min="0" max="100" step="5" value="50"></label>
+<label class="legacy-stim">密度<select id="density"><option value="1">疎</option><option value="2" selected>中</option><option value="3">密</option></select></label>
+<label class="legacy-stim">動き方<select id="motion"><option value="const">等速</option><option value="accel">加速（6秒で最大へ）</option><option value="reverse">急反転（4秒で逆向き）</option><option value="osc">往復（周期4秒）</option></select></label>
 <p class="note" id="v2Note">V2 は手持ち・足し算・推定CVA（②k）で行います。刺激は「V2 用」のプリセット（パターン・向き・量・提示のしかた）に固定です。</p>
 </div>
 <p class="note" id="presetInfo"></p>
-<details class="more"><summary>詳細設定</summary>
+<details class="more"><summary>詳細（実験者用）</summary>
 <div class="settings-grid">
+<label hidden class="internal">V1 の試行<select id="v1Set"><option value="v28" selected>28試行（パターン3×向き2×量2×提示2＋静止4、約12.5分）</option><option value="full">旧：20試行（0.6.0 まで）</option><option value="short">旧：短縮12試行（0.6.0 まで）</option></select></label>
+<label hidden class="internal">動き出しの加速の時間（秒・V1）<input id="onsetSec" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" value="2.5"></label>
+<label>V2 のブロックの順番（ラテン方格）<select id="latinOrder"><option value="auto">被験者番号から自動（(n−1) mod 6）</option><option value="0">0：ベクション→静止→なし</option><option value="1">1：ベクション→なし→静止</option><option value="2">2：静止→ベクション→なし</option><option value="3">3：静止→なし→ベクション</option><option value="4">4：なし→ベクション→静止</option><option value="5">5：なし→静止→ベクション</option></select></label>
+<label hidden class="internal">V2 の刺激（実験者用：通常は「V2 用」のまま）<select id="v2Preset"><option value="">V2 用</option></select></label>
 <label>配置<select id="layout"><option value="random">ランダム</option><option value="grid">整列（格子）</option></select></label>
 <label>ホイールの面<select id="shape"><option value="cloud">空間にばらまく</option><option value="tube">タイヤの管の壁</option></select></label>
 <label>回転軸のずれ R（m・ホイール）<input id="axisR" type="range" min="1" max="8" step="0.5" value="3"></label>
@@ -121,7 +122,7 @@
 ある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。</textarea></label>
 </details>
 <p class="note">速さは物理的な描画速度の割合で、感じる強さとは別です（感じる強さは実験中に被験者が回答します）。ランダム比較は、選んだ要因の各水準と静止対照を順序をシャッフルして提示します。V2 は、推定CVAが基準より10°以上下がった状態が3秒続くと提示を始め、低下が5°より小さくなると終了します（しきい値は詳細設定）。推定CVAは、最初を50°と仮定した値で、実測ではありません。「頭の傾き」を選ぶか、推定の基準を作れなかったときは、基準＋m°をn秒超えると提示を始め、基準＋m°以内に戻ると終了します。</p>
-<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.9.1">刺激の調整ページ（プリセットを作る）</a></div>
+<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.9.2">刺激の調整ページ（プリセットを作る）</a></div>
 <p id="experimentMessage" role="status">カメラ・IMUを開始し、頭部角度の基準を取得してください。</p>
 </section>  <section class="card">
     <h2>5 <span>実験記録の保存</span></h2>
@@ -195,6 +196,6 @@
 </aside>
 <footer class="stage-footer"><span id="trackingLabel">計測中</span><button id="emergencyStop">中止</button></footer>
 </section>
-<script type="module" src="experiment.js?v=0.9.1"></script>
+<script type="module" src="experiment.js?v=0.9.2"></script>
 </body>
 </html>

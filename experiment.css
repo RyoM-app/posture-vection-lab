@@ -110,3 +110,6 @@ body.in-experiment .setup-v1.big{display:none}
 
 /* 0.9.1：映像はキャンバスに描くので、video 要素は見えなくする（推定のために再生は続ける） */
 .preview video{opacity:0}
+
+/* 0.9.2：隠す欄（label は display:grid なので hidden を効かせる） */
+label[hidden],.note[hidden]{display:none!important}
