@@ -30,15 +30,16 @@ export const REVERSE_AT = MOTION_DEFAULTS.reverseSec;
 // depthFade・depthSize は「遠いほど薄く・小さく」の度合い（1 = 0.5.0 までと同じ、0 = 距離によらず一定）。
 // jitter は視点の小さな揺れ（axis: 'none'／'vertical'／'horizontal'、ampCm：振幅 cm、periodSec：周期 秒）。
 const DEFAULTS = { mode: 'wheel', R: 3, hub: 'up', layout: 'random', shape: 'cloud', density: 2, count: null, dotSize: 2.5, fov: 90, clearing: 0.55,
-  near: 0.4, far: 9, depthFade: 1, depthSize: 1, jitter: { axis: 'none', ampCm: 0, periodSec: 1 }, drumRadius: 1.5, drumLength: 8 };
+  near: 0.4, far: 9, depthFade: 1, depthSize: 1, jitter: { axis: 'none', ampCm: 0, periodSec: 1 }, drumRadius: 1.5, drumLength: 8, dotMaxPx: null };
 const LV = 10, MAXN = 40000, MAXWORLD = 45000, MAXWORLD_COUNT = 150000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 
 export class StimulusRenderer {
-  constructor(cv, cfg, seed = 1) {
-    this.cv = cv; this.ctx = cv.getContext('2d'); this.seed = seed >>> 0;
+  // size = {W, H}（CSS px）を渡すと、キャンバスの見た目の大きさではなくその大きさで計算する（0.10.0：見えないところで粒の数・速さを測るため）
+  constructor(cv, cfg, seed = 1, size = null) {
+    this.size = size; this.cv = cv; this.ctx = cv.getContext('2d'); this.seed = seed >>> 0;
     this.W = 1; this.H = 1; this.theta = 0; this.Z = 0; this.time = 0; this.n = 0;
     this.bx = new Float32Array(MAXN); this.by = new Float32Array(MAXN); this.br = new Float32Array(MAXN); this.bl = new Uint8Array(MAXN); this.bn = 0;
     this.cfg = { ...DEFAULTS, ...cfg };
@@ -49,7 +50,7 @@ export class StimulusRenderer {
   reset() { this.theta = 0; this.Z = 0; this.time = 0; }
 
   resize() {
-    const cv = this.cv, box = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const cv = this.cv, box = this.size ? { width: this.size.W, height: this.size.H } : cv.getBoundingClientRect(), dpr = this.size ? 1 : Math.min(devicePixelRatio || 1, 2);
     this.W = Math.max(1, box.width); this.H = Math.max(1, box.height);
     cv.width = Math.round(this.W * dpr); cv.height = Math.round(this.H * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -161,9 +162,10 @@ export class StimulusRenderer {
   }
 
   // rate: 回転系は度/秒（符号つき、＋＝前進）、ストリームは m/秒。
-  draw(dt, rate) {
+  // paint = false：描かずに画面の量（stats）だけ計算する（0.10.0）
+  draw(dt, rate, paint = true) {
     const { ctx, W, H, cfg, w, n, f, cx, cy } = this;
-    ctx.clearRect(0, 0, W, H);
+    if (paint) ctx.clearRect(0, 0, W, H);
     dt = Math.min(dt, 0.05);
     const clearing = clamp(cfg.clearing ?? 0, 0, 1), r0 = clearing * 0.8, r1 = r0 + 0.3, rad0 = cfg.dotSize / 2;
     const stream = this.kind === 'stream', ZN = this.ZN, ZF = this.ZF;
@@ -206,7 +208,8 @@ export class StimulusRenderer {
         const rho = Math.hypot((sx - cx) / (W / 2), (sy - cy) / (H / 2));
         a *= smooth(r0, r1, rho);                            // 中央をなだらかに空ける
       }
-      const rr = rad0 * (1 - sz + sz * clamp(4 / d, 0.6, 3.5));
+      let rr = rad0 * (1 - sz + sz * clamp(4 / d, 0.6, 3.5));
+      if (cfg.dotMaxPx > 0 && rr > cfg.dotMaxPx) rr = cfg.dotMaxPx;   // 0.10.0：画面上の粒の半径の上限（V1）
       if (this.emit(sx, sy, rr, a)) {
         nd++; area += Math.PI * rr * rr;
         if (dt > 0 && pf[i] === prevF) { const dd = Math.hypot(sx - ppx[i], sy - ppy[i]); if (dd < jump) { vs += dd / dt; vn++; } }
@@ -214,6 +217,6 @@ export class StimulusRenderer {
       }
     }
     this.stats = { dots: nd, coverage: area / (W * H), meanSpeedPx: vn ? vs / vn : (dt > 0 ? 0 : null) };
-    this.flush();
+    if (paint) this.flush(); else this.bn = 0;
   }
 }

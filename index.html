@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102c36">
   <title>姿勢・ベクションラボ — 実験用プロトタイプ</title>
-  <link rel="stylesheet" href="styles.css?v=0.9.4">
-<link rel="stylesheet" href="experiment.css?v=0.9.4">
+  <link rel="stylesheet" href="styles.css?v=0.10.0">
+<link rel="stylesheet" href="experiment.css?v=0.10.0">
 </head>
 <body>
 <main>
-  <header><div><span class="eyebrow">POSTURE × VECTION · 0.9.4</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
+  <header><div><span class="eyebrow">POSTURE × VECTION · 0.10.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
   <p class="intro">前面カメラと端末の動きから、基準姿勢からの変化を記録します。縦持ち・着座で使用してください。</p>
   <section class="card setup">
     <h2>1 <span>カメラとセンサーを開始</span></h2>
@@ -85,7 +85,7 @@
 <p class="note" id="presetInfo"></p>
 <details class="more"><summary>詳細（実験者用）</summary>
 <div class="settings-grid">
-<label hidden class="internal">V1 の試行<select id="v1Set"><option value="v28" selected>28試行（パターン3×向き2×量2×提示2＋静止4、約12.5分）</option><option value="full">旧：20試行（0.6.0 まで）</option><option value="short">旧：短縮12試行（0.6.0 まで）</option></select></label>
+<label hidden class="internal">V1 の試行<select id="v1Set"><option value="v20" selected>20試行（v20：ホイール上部の量2＋パターン比較＋静止2、約11.5分）</option><option value="v28">旧：28試行（0.9.4 まで）</option><option value="full">旧：20試行（0.6.0 まで）</option><option value="short">旧：短縮12試行（0.6.0 まで）</option></select></label>
 <label hidden class="internal">動き出しの加速の時間（秒・V1）<input id="onsetSec" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" value="2.5"></label>
 <label>V2 のブロックの順番（ラテン方格）<select id="latinOrder"><option value="auto">被験者番号から自動（(n−1) mod 6）</option><option value="0">0：ベクション→静止→なし</option><option value="1">1：ベクション→なし→静止</option><option value="2">2：静止→ベクション→なし</option><option value="3">3：静止→なし→ベクション</option><option value="4">4：なし→ベクション→静止</option><option value="5">5：なし→静止→ベクション</option></select></label>
 <label hidden class="internal">V2 の刺激（実験者用：通常は「V2 用」のまま）<select id="v2Preset"><option value="">V2 用</option></select></label>
@@ -102,7 +102,7 @@
 <label>ランダム比較の反復数<input id="repeats" type="range" min="1" max="5" value="1"></label>
 <label>同期のうなずき（開始・終了）<select id="syncNod"><option value="1">あり</option><option value="0">なし</option></select></label>
 <label>うなずきの音声案内<select id="syncVoice"><option value="0">なし（CVAカメラの声で合図する）</option><option value="1">あり（このアプリだけで使うとき）</option></select></label>
-<label>開始前の静止読書（秒）<input id="preSeconds" type="range" min="0" max="120" step="5" value="60"></label>
+<label>開始前の静止読書（秒）<input id="preSeconds" type="range" min="0" max="120" step="5" value="20"></label>
 <label>V2：1ブロックの長さ（秒）<input id="blockSeconds" type="range" min="60" max="300" step="30" value="180"></label>
 <label>V2 の判定<select id="v2Metric"><option value="cva">推定CVAの変化（固定は④、手持ちは②k）</option><option value="head">頭の傾き（0.4.0 までの方法）</option></select></label>
 <label>V2：提示を始める推定CVAの低下（度）<input id="cvaOn" type="range" min="5" max="20" step="1" value="10"></label>
@@ -122,7 +122,7 @@
 ある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。</textarea></label>
 </details>
 <p class="note">速さは物理的な描画速度の割合で、感じる強さとは別です（感じる強さは実験中に被験者が回答します）。ランダム比較は、選んだ要因の各水準と静止対照を順序をシャッフルして提示します。V2 は、推定CVAが基準より10°以上下がった状態が3秒続くと提示を始め、低下が5°より小さくなると終了します（しきい値は詳細設定）。推定CVAは、最初を50°と仮定した値で、実測ではありません。「頭の傾き」を選ぶか、推定の基準を作れなかったときは、基準＋m°をn秒超えると提示を始め、基準＋m°以内に戻ると終了します。</p>
-<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.9.4">刺激の調整ページ（プリセットを作る）</a></div>
+<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.10.0">刺激の調整ページ（プリセットを作る）</a></div>
 <p id="experimentMessage" role="status">カメラ・IMUを開始し、頭部角度の基準を取得してください。</p>
 </section>  <section class="card">
     <h2>5 <span>実験記録の保存</span></h2>
@@ -152,7 +152,10 @@
   <footer>姿勢・ベクションラボ / 教授説明・実機確認用の試作。角度・距離・軸の対応は未検証です。<br>MediaPipeを使用。<a href="https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE" target="_blank" rel="noopener">ライセンス</a></footer>
 </main>
 <section id="experimentStage" hidden aria-label="刺激提示と課題">
-<div id="nodBanner" hidden aria-live="assertive"></div><div id="preBar" hidden><i></i></div><header class="stage-header"><span id="phaseLabel">準備</span>
+<div id="nodBanner" hidden aria-live="assertive"></div>
+<div id="bandTop" class="band"><span id="progText"></span><button id="stopSmall">中止</button><div id="progBar" hidden><i></i></div></div>
+<div id="bandBottom" class="band"><div id="statusBox" role="status" aria-live="polite"><b id="statusMain">計測 OK</b><small id="statusSub"></small></div><button id="feltBig" aria-pressed="false">感じた</button></div>
+<div id="stopConfirm" class="overlay" hidden role="dialog"><p class="q">実験を中止しますか？</p><div class="intro-actions"><button id="stopYes">中止して保存</button><button id="stopCancel" class="primary">続ける</button></div></div><div id="preBar" hidden><i></i></div><header class="stage-header"><span id="phaseLabel">準備</span>
 <span id="previewBar" hidden><select id="pv_mode" aria-label="形"><option value="wheel">ホイール</option><option value="drum">ドラム</option><option value="stream">ストリーム</option></select><select id="pv_density" aria-label="密度"><option value="1">疎</option><option value="2">中</option><option value="3">密</option></select><select id="pv_motion" aria-label="動き方"><option value="const">等速</option><option value="accel">加速</option><option value="reverse">急反転</option><option value="osc">往復</option></select><select id="pv_layout" aria-label="配置"><option value="random">ランダム</option><option value="grid">整列</option></select><select id="pv_shape" aria-label="面"><option value="cloud">点群</option><option value="tube">管</option></select><select id="pv_hub" aria-label="カメラの位置"><option value="up">下部</option><option value="down">上部</option></select><label class="pv-speed">速さ<input id="pv_speed" type="range" min="0" max="100" step="5" aria-label="速さ（%）"><output id="pv_speedV"></output></label></span>
 <button id="finishExperiment">終了・保存へ</button></header>
 <div id="taskArea"><div id="readingPanel"><h2>文章を読んでください</h2><div id="passage"></div></div><div id="arithmeticPanel" hidden><h2>足し算</h2><p id="question"></p><div id="answers"></div><p id="taskScore"></p></div></div>
@@ -165,10 +168,18 @@
 <p class="q" id="q2Text">文章を読むのに、どのくらい邪魔になりましたか</p>
 <div class="scale" data-q="q2"><button data-v="0">0<br>まったくない</button><button data-v="1">1<br>少し</button><button data-v="2">2<br>かなり</button><button data-v="3">3<br>読めなかった</button></div>
 </div>
+<div id="q20Panel" class="overlay q20" hidden role="dialog" aria-live="polite">
+<div class="qb"><p class="q" id="q20PresenceText"></p><div class="choices" id="q20Presence"></div></div>
+<div class="qb" id="q20DirBlock"><p class="q" id="q20DirText"></p><div class="choices multi" id="q20Dir"></div></div>
+<div class="qb" id="q20StrengthBlock"><p class="q" id="q20StrengthText"></p><div class="scale eleven" id="q20Strength"></div><div class="ends" id="q20StrengthEnds"></div></div>
+<div class="qb"><p class="q" id="q20InterfText"></p><div class="scale eleven" id="q20Interf"></div><div class="ends" id="q20InterfEnds"></div></div>
+<div class="intro-actions"><button id="q20Next" class="primary" disabled>次へ</button></div>
+</div>
 <div id="breakPanel" class="overlay" hidden role="dialog" aria-live="polite">
-<p class="q">休憩です。<span id="breakLeft"></span></p>
+<p class="q"><span id="breakTitle">休憩です。</span><span id="breakLeft"></span></p><p class="q" id="breakRemain"></p>
 <p class="q">いま、気分の悪さはどのくらいですか<br><small>0 まったくない 〜 10 とても悪い</small></p>
 <div class="scale wide" id="sickScale"></div>
+<div class="intro-actions"><button id="sickNext" class="primary" hidden>次へ</button></div>
 <div id="sickOp" hidden><p class="warn">実験者を呼んでください</p><div class="intro-actions"><button id="sickContinue">続ける</button><button id="sickStop">ここで終了（保存）</button></div></div>
 </div>
 <div id="postPanel" class="overlay" hidden role="dialog" aria-live="polite">
@@ -184,7 +195,7 @@
 <div id="checkButtons" class="intro-actions" hidden><button data-answer="felt">感じた</button><button data-answer="not_felt">感じなかった</button><button data-answer="unsure">よく分からなかった</button></div>
 <div id="checkOp" hidden><p>実験者に声をかけてください</p><div class="intro-actions"><button id="opRedo">説明からやり直す</button><button id="opProceed">このまま進む</button></div></div>
 </div>
-<div id="opPanel" hidden><span id="opInfo"></span><button id="opSkipNod">うなずきをスキップ</button><button id="opSkipTrial">試行／ブロックをスキップ</button></div>
+<div id="opPanel" hidden><span id="opInfo"></span><button id="opFinish">終了・保存へ</button><button id="opSkipNod">うなずきをスキップ</button><button id="opSkipTrial">試行／ブロックをスキップ</button></div>
 <aside id="feedback" aria-label="自己運動感の報告">
 <button id="feltBtn" aria-pressed="false">感じた</button>
 <div id="feltPanel" hidden>
@@ -196,6 +207,6 @@
 </aside>
 <footer class="stage-footer"><span id="trackingLabel">計測中</span><button id="emergencyStop">中止</button></footer>
 </section>
-<script type="module" src="experiment.js?v=0.9.4"></script>
+<script type="module" src="experiment.js?v=0.10.0"></script>
 </body>
 </html>

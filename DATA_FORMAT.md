@@ -1,4 +1,4 @@
-# posture-vection-lab 0.9.4 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.10.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -204,3 +204,37 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
 - `motionAgeMs`：加速度の値の古さ（ms）
 - `gravitySign`・`gravitySignSource`：重力の符号と、その決め方（`orientation`＝方向に合わせた／`portrait-assumption`＝縦向き・上が上と仮定）
 - `imuValid` は、方向か予備の経路のどちらかが使えれば true（0.9.3 までは方向だけ）。`upX`・`upY`・`upZ` も予備の経路の値が入る
+
+
+## 0.10.0 で足したもの（V1 v20）
+消した列・キーはない。`config.v1Set` に `v20`（既定）が加わった。v20 の記録では `run.v28`（meta.experiment.v28）も true（提示 → 質問の流れが同じため）。
+
+| 場所 | キー | 中身 |
+|---|---|---|
+| `meta.experiment` | `v1`・`v20` | V1 か、v20 か |
+| | `v1Design` | `set: 'v20'`、条件の組み方・順番の決まり・質問の文（`questions`）・説明の ID |
+| | `equalize` | 画面上の量をそろえた結果：`version`（E-20261213）、`size`（計算した範囲 px）、`seed`、`targets`（`screenDots`・`screenSpeedDegS`・`dotMaxPx`）、`results[パターン][量]` ＝ `{count, speed, dots, coveragePct, meanSpeedDegS, iterations, ok, target}`、`coverageRatio`（同じ量での被覆率の最大 ÷ 最小）、`allOk` |
+| | `passages` | 文章集 `{id: 'R-20261213', file}` |
+| | `questionsV20` | 質問の文と選択肢（原文のまま） |
+| | `sicknessFinal` | 最後の気分の悪さ `{value, valueMs, decision, when: 'final'}` |
+| | `breakAfter` | 休憩の位置（v20 は 10） |
+| | `plan[].pattern`・`plan[].passageId` | パターン（`wheelT` ＝ ホイール上部、`wheelB` ＝ 下部、`drum`、`stream`）と、その試行の文章の ID |
+| イベント `stimulus_start` | `trialIndex` | 何試行目か（1 から。練習は null） |
+| | `pattern`・`passageId` | 上と同じ |
+| | `equalized` | その試行の `{count, speed, targetDots, targetSpeedDegS}` |
+| イベント `stimulus_end` | `faceLostPct` | その試行の間、irisValid が偽か、フレームが 250 ms 以上来なかった時間の割合（%） |
+| | `pitchMin`・`pitchMax`・`pitchMedian` | その試行の間のカメラ基準の pitch（°） |
+| | `faceFrames`・`trialIndex`・`feltPressed` | フレーム数、何試行目か、提示中に「感じた」を押したか |
+| イベント `trial_questions`（v20） | `questionsId` | `Q-20261213` |
+| | `presence` | `pressed`／`felt_not_pressed`／`after`／`none`（`presenceLabel` に文） |
+| | `prefilled` | 「押した」を選んだ状態で出したか |
+| | `directions` | 配列：`pitch_forward`（前に倒れる）、`pitch_backward`（後ろに倒れる）、`forward`、`backward`、`up`、`down`、`other`（`directionLabels` に文）。`presence = none` なら空 |
+| | `strength`・`interference` | 0〜10。`presence = none` なら `strength = 0` |
+| | `presenceMs`・`directionsMs`・`strengthMs`・`interferenceMs`・`doneMs` | 質問を出してから押すまで（ms）。`q1`・`q2` は null、`timedOut` は false |
+| イベント | `passage_shown` | `{passageId, passagesId}`。文章を切り替えたとき |
+| | `equalize` | `meta.experiment.equalize` と同じ |
+| | `sickness_rating` | `when`（`break`／`final`）を追加。`final_sickness_start`・`final_sickness_end` |
+| | `break_start` | `remaining`（残りの試行数） |
+| | `stop_requested`・`stop_cancelled` | 右上の「中止」を押した・続けた |
+
+V1 では pitch の範囲で試行を打ち切らないので、`stimulus_end.cause` は通常 `duration`。顔・IMU が取れない間も粒は動き続け、`stimulusPaused` は false のまま（記録の質は `faceLostPct` で判断する）。

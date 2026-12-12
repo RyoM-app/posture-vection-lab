@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151d">
   <title>姿勢・ベクションラボ — 刺激の調整</title>
-  <link rel="stylesheet" href="tune.css?v=0.9.4">
+  <link rel="stylesheet" href="tune.css?v=0.10.0">
 </head>
 <body>
 <section id="stage" aria-label="刺激">
@@ -24,7 +24,7 @@
 </section>
 
 <aside id="panel" aria-label="刺激の設定">
-  <p class="head">刺激の調整 <small>0.9.4 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
+  <p class="head">刺激の調整 <small>0.10.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
   <p class="note">変えた値はすぐに反映されます。<b id="slotName">A</b> を編集中。A／B で 2 つの設定を切り替えて見比べられます。</p>
 
   <fieldset><legend>形と向き</legend>
@@ -89,6 +89,17 @@
     <p class="note" id="cmpNote"></p>
   </fieldset>
 
+  <fieldset><legend>V1：画面上の粒の数と速さをそろえる <small>（0.10.0、v20）</small></legend>
+    <p class="note">実験の開始前に、各パターン・各量の「置く粒の数」と「速さ」を自動で決めて、画面上の粒の数と平均の速さを下の目標の ±10% にそろえます。ここでは実験の画面（上下の帯のあいだ）と同じ大きさで同じ計算をして、結果を表に出します。目安：少 ＝ 文章が楽に読める量、多 ＝ 読むのが少しつらい量（4〜8 倍離す）。</p>
+    <label>画面上の粒の数の目標：少<input id="eqLow" type="number" min="5" max="5000" step="5"></label>
+    <label>画面上の粒の数の目標：多<input id="eqHigh" type="number" min="5" max="5000" step="5"></label>
+    <label>画面上の平均の速さの目標（°/s）<input id="eqSpeed" type="number" min="0.1" max="60" step="0.1"></label>
+    <label>粒の半径の上限（px）<input id="eqDotMax" type="number" min="0.5" max="20" step="0.5"></label>
+    <div class="row"><button id="eqRun" class="primary">そろえた値を計算する</button></div>
+    <div id="eqWrap"><table id="eqTable"></table></div>
+    <p class="note" id="eqNote"></p>
+  </fieldset>
+
   <fieldset><legend>再生</legend>
     <label>提示のしかた（V2 用のプリセットではこの値で提示）<select id="style"><option value="appear">出現（最初から決めた速さ）</option><option value="onset">動き出し（0 から加速）</option></select></label>
     <label>動き出しの加速の時間（秒・本番の基準は V1 の、V2 用は V2 の加速に使う）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5" value="2.5"></label>
@@ -111,6 +122,6 @@
     <ol id="feltLog" reversed></ol>
   </fieldset>
 </aside>
-<script type="module" src="tune.js?v=0.9.4"></script>
+<script type="module" src="tune.js?v=0.10.0"></script>
 </body>
 </html>

@@ -1,3 +1,5 @@
 .DS_Store
 *.csv
 *.json
+# 0.10.0：読書の文章集はアプリの一部なので入れる（実験データの JSON は入れない）
+!passages_R-*.json

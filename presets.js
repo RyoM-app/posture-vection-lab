@@ -2,7 +2,7 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.9.4';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.10.0';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';
@@ -11,7 +11,7 @@ export const ROLES = { main: '本番の基準', demo: '見本', v2: 'V2 用' };
 // 既定値は 0.5.0 までの実験の既定（速さ 50%、密度「中」＝1400 個、直径 2.5 px、画角 90°、中央の空き 0.55、R 3 m）と同じ見え方
 export const BASE_PRESET = Object.freeze({
   format: PRESET_FORMAT,
-  mode: 'wheel', dir: 1, hub: 'up', R: 3,
+  mode: 'wheel', dir: 1, hub: 'down', R: 3,   // 0.10.0：本番のホイールは上部（hub = down）
   speeds: { drum: 30, wheel: 22.5, stream: 3 },          // 各形の速さ（絶対値）
   max: { drum: MODES.drum.max, wheel: MODES.wheel.max, stream: MODES.stream.max },  // % 表示の 100% にあたる値
   motion: 'const', motionParams: { ...MOTION_DEFAULTS },
@@ -26,6 +26,8 @@ export const BASE_PRESET = Object.freeze({
   text: { show: true, sizePx: 16 },
   // 0.8.0：V2 で使う量・提示のしかた（調整ページの「いま見ている量」「提示のしかた」「加速の時間」を保存する）
   amount: 'high', style: 'appear', onsetSec: 2.5,
+  // 0.10.0（V1 v20）：画面上の粒の数と平均の速さの目標（全パターン共通）。実験の開始前に、各パターン・各量の粒の数と速さをこの目標に合わせて自動で決める
+  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 4,
 });
 // 見本の既定：ストリーム・前進・速め（最大の 75%）
 export const DEMO_PRESET = Object.freeze({ ...BASE_PRESET, mode: 'stream', dir: 1, speeds: { ...BASE_PRESET.speeds, stream: 4.5 } });
@@ -52,6 +54,9 @@ export function normalize(p) {
   if (!['low', 'high'].includes(q.amount)) q.amount = 'high';
   if (!['appear', 'onset'].includes(q.style)) q.style = 'appear';
   q.onsetSec = Math.min(10, Math.max(0.5, Number(q.onsetSec) || 2.5));
+  for (const a of ['low', 'high']) q.screenDots[a] = Math.max(5, Math.min(5000, Math.round(Number(q.screenDots[a]) || BASE_PRESET.screenDots[a])));
+  q.screenSpeedDegS = Math.max(0.1, Math.min(60, Number(q.screenSpeedDegS) || BASE_PRESET.screenSpeedDegS));
+  q.dotMaxPx = Math.max(0.5, Math.min(20, Number(q.dotMaxPx) || BASE_PRESET.dotMaxPx));
   return q;
 }
 
@@ -106,7 +111,8 @@ export function renderCfg(p, over = {}) {
   const q = { ...p, ...over }, amount = over.amount ?? 'high';
   const count = over.count ?? q.counts?.[q.mode]?.[amount] ?? q.count;
   return { mode: q.mode, R: q.R, hub: q.hub, layout: q.layout, shape: q.shape, count, dotSize: q.dotSize, fov: q.fov, clearing: q.clearing,
-    near: q.near, far: q.far, depthFade: q.depthFade, depthSize: q.depthSize, jitter: { ...q.jitter }, drumRadius: q.drumRadius, drumLength: q.drumLength };
+    near: q.near, far: q.far, depthFade: q.depthFade, depthSize: q.depthSize, jitter: { ...q.jitter }, drumRadius: q.drumRadius, drumLength: q.drumLength,
+    dotMaxPx: over.dotMaxPx ?? null };   // 0.10.0：粒の半径の上限は V1（v20）と調整ページの表だけで使う
 }
 // 0.7.0：見え方の向き（前に倒れる／起き上がる）から、回転・並進の符号を決める。
 // ドラム・ホイール：rate > 0 で景色が下へ流れる（起き上がる回転）。ホイールのカメラ上部（hub = down）は上下が反転する。

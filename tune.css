@@ -41,3 +41,6 @@ legend{font-size:13px;font-weight:700;color:#7fd8cf;padding:0 4px}legend small{f
 #cmpTable th,#cmpTable td{border:1px solid #364657;padding:3px 5px;text-align:right}#cmpTable th{color:#7fd8cf;font-weight:600}#cmpTable td:first-child{text-align:left}
 #info{white-space:pre-line;right:84px}
 @media(max-width:600px){#info{top:calc(98px + env(safe-area-inset-top));bottom:auto;right:6px;left:8px}#textArea{top:calc(140px + env(safe-area-inset-top))}}
+
+/* 0.10.0：V1 のそろえた値の表 */
+#eqWrap{overflow-x:auto}#eqTable{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}#eqTable th,#eqTable td{border:1px solid #ccd5df;padding:3px 5px;text-align:right}#eqTable td:first-child{text-align:left}#eqTable td.bad{color:#c62f2f;font-weight:700}
