@@ -465,7 +465,10 @@ function draw(now){
   if(!trial.onsetSec||trial.elapsed>=trial.onsetSec){m.sn++;m.sdots+=sm.dots;m.scov+=sm.coveragePct;if(sm.meanSpeedDegS!==null&&dt>0){m.sdeg+=sm.meanSpeedDegS;m.sdegN++;}}}
  if(phase==='stim'&&valid&&trial.firstDrawAt===null){trial.firstDrawAt=now;log('stimulus_first_draw',{rafTimestamp:now,speed});}
  if(now-lastSample>=1000){log('presentation_sample',{rafTimestamp:now,frameGapMs:now-lastDraw,speed,eligible:valid,screen:sm,...feedback()});lastSample=now;}
- nodBannerUpdate(now);{let lb=PHASE_LABEL[phase]??'休憩';if(run.config.taskMode==='arithmetic')lb=lb.replace('文章を読み続けてください','足し算を続けてください');$('phaseLabel').textContent=lb;}
+ nodBannerUpdate(now);{let lb=PHASE_LABEL[phase]??'休憩';if(run.config.taskMode==='arithmetic')lb=lb.replace('文章を読み続けてください','足し算を続けてください');
+  // 0.9.4：開始前の静止読書は残り時間を出す（粒が出ないので、止まったと思われないように）。顔・IMU が取れない間は時間が進まないので、そう出す
+  if(phase==='pre'){const left=Math.max(0,Math.ceil(run.config.preSeconds-(now-phaseAt)/1000));lb=valid?`あと ${left} 秒で開始`:'顔・IMU を確認中（一時停止）';}
+  {const bar=$('preBar');bar.hidden=phase!=='pre';if(phase==='pre')bar.firstChild.style.width=`${Math.min(100,(now-phaseAt)/10/Math.max(1,run.config.preSeconds))}%`;}$('phaseLabel').textContent=lb;}
  const cueEl=$('cue');cueEl.hidden=true;   // 0.9.3：案内は #nodBanner で大きく出す
  $('trackingLabel').textContent=valid?'記録中':reason;
  // 実験者用（段階表示を3回タップしたときだけ出る）：推定 CVA の変化と、いまの判定の方法

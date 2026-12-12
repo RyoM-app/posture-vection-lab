@@ -117,3 +117,8 @@ label[hidden],.note[hidden]{display:none!important}
 /* 0.9.3：うなずきの案内と確認 */
 #nodBanner{position:absolute;left:6%;right:6%;top:30%;z-index:12;text-align:center;font-size:26px;font-weight:800;line-height:1.4;padding:18px 14px;border-radius:16px;background:#fff8e3;color:#6b4e00;border:3px solid #e0b84a;box-shadow:0 6px 20px #0003}
 #nodBanner.ok{background:#2f9e6e;color:#fff;border-color:#2f9e6e}
+
+/* 0.9.4：開始前の静止読書の進み具合（画面の上の細い棒） */
+#preBar{position:absolute;left:0;right:0;top:calc(54px + env(safe-area-inset-top));height:6px;background:#ffffff22;z-index:6}
+#preBar i{display:block;height:100%;width:0;background:#e0b84a;transition:width .2s linear}
+#phaseLabel{font-size:15px;font-weight:700}
