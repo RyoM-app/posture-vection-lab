@@ -2,7 +2,7 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.10.1';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.10.2';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';
@@ -27,7 +27,7 @@ export const BASE_PRESET = Object.freeze({
   // 0.8.0：V2 で使う量・提示のしかた（調整ページの「いま見ている量」「提示のしかた」「加速の時間」を保存する）
   amount: 'high', style: 'appear', onsetSec: 2.5,
   // 0.10.0（V1 v20）：画面上の粒の数と平均の速さの目標（全パターン共通）。実験の開始前に、各パターン・各量の粒の数と速さをこの目標に合わせて自動で決める
-  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 4,
+  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 1.25,   // 0.10.2：粒の半径の上限 4 → 1.25 px（被覆率の差を約 2 倍に）
 });
 // 見本の既定：ストリーム・前進・速め（最大の 75%）
 export const DEMO_PRESET = Object.freeze({ ...BASE_PRESET, mode: 'stream', dir: 1, speeds: { ...BASE_PRESET.speeds, stream: 4.5 } });

@@ -163,3 +163,22 @@ label[hidden],.note[hidden]{display:none!important}
 .scale.eleven button{min-width:0;flex:1;min-height:46px;padding:0;font-size:16px}
 .ends{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:12px;color:#c4d0dc;line-height:1.35}
 .ends span:last-child{text-align:right}
+/* 0.10.2：見本の「こういう感覚です…」が上端の帯に隠れていたので、帯のすぐ下に出す */
+#experimentStage.layout2 #demoCaption{top:calc(var(--band) + env(safe-area-inset-top) + 10px);z-index:9;width:max-content;max-width:86%;box-sizing:border-box}
+
+/* 0.10.2：質問は 1 画面 1 問。練習中は上端の帯を黄色に。押さずに進む案内 */
+.q20{justify-content:center!important;gap:16px!important}
+.q20head{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;align-items:center;height:52px}
+#q20Count{font-size:15px;color:#c4d0dc;font-variant-numeric:tabular-nums}
+#q20Back{position:absolute;left:10px;min-height:40px;font-size:14px;padding:4px 14px;background:#263547;color:#fff;border:1px solid #718096;border-radius:10px}
+#q20Text{font-size:20px!important;font-weight:800;max-width:20em;line-height:1.5}
+.choices.one{display:flex;flex-direction:column;gap:10px;width:100%;max-width:26em}
+.choices.one button{min-height:60px;font-size:17px;line-height:1.35;padding:8px 12px;background:#263547;color:#fff;border:1px solid #718096;border-radius:12px}
+.choices.one button[aria-pressed=true],#q20Choices.scale button[aria-pressed=true]{background:#1f8f86;border-color:#5ad0c8}
+#q20Choices.scale.eleven{max-width:34em}
+#q20Choices.scale.eleven button{min-height:60px;font-size:18px}
+#q20Ends{max-width:34em;font-size:13px}
+#experimentStage.layout2 #bandTop.practice{background:#e0b84a}
+#experimentStage.layout2 #bandTop.practice #progText{color:#2b2100}
+#guidePanel{justify-content:center}
+#guideText{font-size:22px;font-weight:700;line-height:1.7;text-align:center;max-width:18em;margin:0}

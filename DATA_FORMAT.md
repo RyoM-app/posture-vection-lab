@@ -1,4 +1,4 @@
-# posture-vection-lab 0.10.1 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.10.2 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -242,3 +242,28 @@ V1 では pitch の範囲で試行を打ち切らないので、`stimulus_end.ca
 
 ## 0.10.1
 記録の形は 0.10.0 と同じ（iPhone で隠れた欄の値が戻る誤りを直しただけ）。
+
+## 0.10.2 で変えたもの（質問 Q-20261214・案内）
+`trial_questions` の `questionsId` が `Q-20261214` の記録は、次のキーになる（Q-20261213 の `directions`・`directionLabels`・`directionsMs`・`prefilled` は出さない）。
+
+| キー | 中身 |
+|---|---|
+| `presence` | `pressed`（提示中に「感じた」を押した。1 問目は出さない）／`during`（見ている間にあった）／`after`（終わってからあった）／`none`（なかった） |
+| `presenceAsked` | 1 問目を出したか（`pressed` なら false） |
+| `direction` | `forward`（前の方へ）／`backward`（後ろの方へ）／`vertical`（上か下へ）／`unsure`（分からない・途中で変わった）。`none` なら null。`directionLabel` に文 |
+| `strength`・`interference` | 0〜10。`none` なら `strength = 0` |
+| `presenceMs`・`directionMs`・`strengthMs`・`interferenceMs`・`doneMs` | 質問を出してから押すまで（ms）。選び直したときは最後に押した時刻 |
+| `backCount` | 「戻る」を押した回数 |
+| `questionsShown` | 出した問いの数（3／2／4） |
+
+Q-20261213 との対応：`felt_not_pressed` → `during`。向きの 7 択 → 4 択（`pitch_forward`・`forward` → `forward`、`pitch_backward`・`backward` → `backward`、`up`・`down` → `vertical`、`other` → `unsure`。複数選んでいた場合は対応しない）。
+
+| 場所 | キー | 中身 |
+|---|---|---|
+| `meta.experiment` | `questionsV20` | Q-20261214 の質問・選択肢・端の言葉（原文）と決まり（キー名は 0.10.0 のまま） |
+| | `guides` | 押さずに進む案内の文と秒数：`practice_start`（4 秒）、`practice_end`（3 秒）、`pre_start`（5 秒）、`main_start`（3 秒） |
+| イベント | `guide_shown` | `{guide, text, seconds}`。`phase = guide` の間に出す |
+| | `question_back` | 「戻る」を押した `{to, trialId}` |
+| 説明 | `I-20261214` | 4 ページ目の文を直した版 |
+
+プリセットの `dotMaxPx` の既定は 1.25（px）。
