@@ -1,4 +1,4 @@
-# posture-vection-lab 0.10.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.10.1 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -238,3 +238,7 @@ cva0 は実測ではなく仮の値なので、`cvaFixed`・`cvaHand` の絶対�
 | | `stop_requested`・`stop_cancelled` | 右上の「中止」を押した・続けた |
 
 V1 では pitch の範囲で試行を打ち切らないので、`stimulus_end.cause` は通常 `duration`。顔・IMU が取れない間も粒は動き続け、`stimulusPaused` は false のまま（記録の質は `faceLostPct` で判断する）。
+
+
+## 0.10.1
+記録の形は 0.10.0 と同じ（iPhone で隠れた欄の値が戻る誤りを直しただけ）。
