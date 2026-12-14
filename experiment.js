@@ -1,8 +1,8 @@
-import {lab} from './core.js?v=0.10.2';
-import './setup.js?v=0.10.2';   // 0.9.0：V1 用のスタンドの設置補助
-import {StimulusRenderer,MODES,motionFactor,REVERSE_AT} from './stimulus.js?v=0.10.2';
-import {loadStore,resolveRole,resolveName,renderCfg,ROLES,dirFor,DIR_LEVELS,screenMetrics} from './presets.js?v=0.10.2';
-import {equalize,PATTERNS} from './equalize.js?v=0.10.2';   // 0.10.0：画面上の粒の数と速さをパターン間でそろえる
+import {lab} from './core.js?v=0.10.3';
+import './setup.js?v=0.10.3';   // 0.9.0：V1 用のスタンドの設置補助
+import {StimulusRenderer,MODES,motionFactor,REVERSE_AT} from './stimulus.js?v=0.10.3';
+import {loadStore,resolveRole,resolveName,renderCfg,ROLES,dirFor,DIR_LEVELS,screenMetrics} from './presets.js?v=0.10.3';
+import {equalize,PATTERNS} from './equalize.js?v=0.10.3';   // 0.10.0：画面上の粒の数と速さをパターン間でそろえる
 const $=id=>document.getElementById(id);
 const stage=$('experimentStage');
 let run=null,renderer=null,phase='idle',phaseAt=0,lastDraw=0,lastSample=0,valid=false,reason='',deviationSince=null,trial=null,index=0,trialCount=0,starting=false;
@@ -385,14 +385,16 @@ refreshPresetUI();addEventListener('focus',refreshPresetUI);addEventListener('pa
 const QUESTIONS={id:'Q-20261209',q1:{text:'今の映像で、自分が動いている感じはどのくらいでしたか',scale:['まったくない','少し','ある程度','かなり','とても']},
  q2:{text:'文章を読むのに、どのくらい邪魔になりましたか',textArithmetic:'足し算をするのに、どのくらい邪魔になりましたか',scale:['まったくない','少し','かなり','読めなかった']},timeoutSec:15,afterAnswerSec:2};
 // 0.10.2（V1 v20）：Q-20261214。1 画面に 1 問、選んだらすぐ次へ。提示中に「感じた」を押した試行は 1 問目を出さない。向きは 4 択。文は原文のまま記録する
-const QUESTIONS_V20={id:'Q-20261214',
+// 0.10.3：向きの「上か下へ」を「上へ」「下へ」に分けた（5 択、Q-20261214b）
+const QUESTIONS_V20={id:'Q-20261214b',
  presence:{text:'動いている感じはありましたか',options:{during:'見ている間にあった',after:'終わってからあった',none:'なかった'},pressed:'提示中に「感じた」を押した（この問いは出さない）'},
- direction:{text:'どちらに動いている感じでしたか',options:{forward:'前の方へ（前に倒れる・前に進む）',backward:'後ろの方へ（後ろに倒れる・後ろに下がる）',vertical:'上か下へ',unsure:'分からない・途中で変わった'}},
+ direction:{text:'どちらに動いている感じでしたか',options:{forward:'前の方へ（前に倒れる・前に進む）',backward:'後ろの方へ（後ろに倒れる・後ろに下がる）',up:'上へ',down:'下へ',unsure:'分からない・途中で変わった'}},
  strength:{text:'動いている感じの強さ',min:0,max:10,ends:['まったく感じない','本当に動いているほど強い']},
  interference:{text:'点の動きは、読むのにどのくらい邪魔でしたか',textArithmetic:'点の動きは、足し算をするのにどのくらい邪魔でしたか',min:0,max:10,ends:['まったく邪魔でない','まったく読めない']},
  rules:{display:'one question per screen; the answer moves to the next question at once; "Back" returns to the previous question and the new answer overwrites',timeLimit:'none',
+  fromQ20261214:'vertical (up or down) was split into up and down',
   pressed:'if the felt button was pressed during the presentation, presence = pressed and question 1 is not shown (3 questions)',none:'presence = none: direction and strength are not shown; strength = 0, direction = null (2 questions)',otherwise:'4 questions',
-  fromQ20261213:'felt_not_pressed -> during; 7 directions -> 4 (pitch_forward/forward -> forward, pitch_backward/backward -> backward, up/down -> vertical, other -> unsure)'}};
+  fromQ20261213:'felt_not_pressed -> during; 7 directions -> 4 (pitch_forward/forward -> forward, pitch_backward/backward -> backward, up -> up, down -> down, other -> unsure)'}};
 // 0.10.2：押さずに進む案内（文と秒数を meta に記録する）
 const GUIDES={practice_start:{text:'まず練習を 2 回します。本番と同じように、文章を読みながら答えてください。',seconds:4},practice_end:{text:'練習はここまでです。',seconds:3},
  pre_start:{text:'はじめに、点が出ない状態で 20 秒、文章を読んでください。楽な姿勢のままで大丈夫です。',seconds:5},main_start:{text:'それでは始めます。点が出ても、そのまま読み続けてください。',seconds:3}};
@@ -531,7 +533,7 @@ async function begin(){
    practiceLog:{instructionIds:scripted?[...new Set(introSeq(c).filter(x=>x.startsWith('pages:')).map(x=>x.slice(6)))]:[],texts:scripted?Object.fromEntries(introSeq(c).filter(x=>x.startsWith('pages:')).map(x=>[x.slice(6),INSTRUCTIONS[x.slice(6)]])):{},demoSeconds:DEMO_SECONDS,attempts:[]},blockIdx:-1,blockKind:null,blockStart:0,first:true,startedAt:performance.now(),
    v2Metric:c.runMode!=='v2'?null:c.v2Metric==='cva'&&state.baseline?.est?'cva':'head',v2Rule:c.runMode!=='v2'?null:{requested:c.v2Metric,fallback:c.v2Metric==='cva'&&!state.baseline?.est?'推定の基準を作れなかったので、頭の傾きで判定':null,onDeg:-c.cvaOn,offDeg:-c.cvaOff,holdSeconds:c.holdSeconds,cva0Deg:state.session?.meta.estimate?.cva0Deg??null,headThresholdDeg:c.threshold}};
   lab.state().session.meta.online=window.__vectionOnline?JSON.parse(JSON.stringify(window.__vectionOnline)):null;
-  lab.state().session.meta.experiment={...run,passages:passages?{id:passages.id,file:passages.file}:null,questionsV20:v20?QUESTIONS_V20:null,guides:v20?GUIDES:null,version:'0.10.2',v2Design:c.runMode==='v2'?{v1Participated:c.v2Intro==='v2only'?'yes':'no',device:'handheld',metric:'②k (cvaHand = cva0 − k × Δh)',task:'arithmetic',preset:{name:presets.v2.name,source:presets.v2.source,mode:presets.v2.preset.mode,dir:presets.v2.preset.dir,dirLevel:dirFor('fall',presets.v2.preset.mode,presets.v2.preset.hub)===presets.v2.preset.dir?'fall':'rise',amount:presets.v2.preset.amount,style:presets.v2.preset.style,onsetSec:presets.v2.preset.onsetSec},blocks:{vection:'preset as is',static:'same dots, speed 0',none:'no dots'},style:{appear:'no dots outside a presentation; dots appear when the posture rule fires (static block: stationary dots)',onset:'stationary dots shown throughout the block; when the posture rule fires the vection block ramps 0 -> speed over onsetSec, the static block stays still'},questions:'no per-trial questions; post: noticed dots (yes/no/unsure) + sickness 0-10'}:null,v1Design:v20?{set:'v20',trials:20,factors:{pattern:{wheelT:'wheel, camera on the top of the tire (hub = down), tube',wheelB:'wheel, camera on the bottom (hub = up), tube',drum:'drum',stream:'stream'},dirLevel:DIR_LEVELS,amount:{low:'screenDots.low',high:'screenDots.high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},
+  lab.state().session.meta.experiment={...run,passages:passages?{id:passages.id,file:passages.file}:null,questionsV20:v20?QUESTIONS_V20:null,guides:v20?GUIDES:null,version:'0.10.3',v2Design:c.runMode==='v2'?{v1Participated:c.v2Intro==='v2only'?'yes':'no',device:'handheld',metric:'②k (cvaHand = cva0 − k × Δh)',task:'arithmetic',preset:{name:presets.v2.name,source:presets.v2.source,mode:presets.v2.preset.mode,dir:presets.v2.preset.dir,dirLevel:dirFor('fall',presets.v2.preset.mode,presets.v2.preset.hub)===presets.v2.preset.dir?'fall':'rise',amount:presets.v2.preset.amount,style:presets.v2.preset.style,onsetSec:presets.v2.preset.onsetSec},blocks:{vection:'preset as is',static:'same dots, speed 0',none:'no dots'},style:{appear:'no dots outside a presentation; dots appear when the posture rule fires (static block: stationary dots)',onset:'stationary dots shown throughout the block; when the posture rule fires the vection block ramps 0 -> speed over onsetSec, the static block stays still'},questions:'no per-trial questions; post: noticed dots (yes/no/unsure) + sickness 0-10'}:null,v1Design:v20?{set:'v20',trials:20,factors:{pattern:{wheelT:'wheel, camera on the top of the tire (hub = down), tube',wheelB:'wheel, camera on the bottom (hub = up), tube',drum:'drum',stream:'stream'},dirLevel:DIR_LEVELS,amount:{low:'screenDots.low',high:'screenDots.high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},
   cells:{wheelT:'2 dir x 2 style x 2 amount = 8',drumStream:'2 patterns x 2 dir x 2 style, amount high = 8',wheelB:'2 dir, appear, high = 2',statics:'2: high + appear, low + onset (wheelT dots, speed 0)'},
   order:'seeded shuffle; no adjacent statics; no pattern 3 times in a row (wheelT and wheelB are different patterns; statics count as wheelT)',equalize:'per pattern x amount, count and speed are scaled so that dots on screen and mean screen speed are within 10% of screenDots / screenSpeedDegS (meta.experiment.equalize)',
   passages:'one passage per trial (t01-t32, seeded, no repeats), switched at the start of the 3 s ready; pre1 for the still reading; pr1/pr2 for practice',gate:'V1 does not stop trials by pitch; stimSeconds always presented; stimulus_end has faceLostPct and pitch min/max/median',
@@ -550,7 +552,7 @@ async function begin(){
  }catch(e){if(run)finish('start_error');else if(lab.state().recording)lab.endRecord('experiment_start_error');$('experimentMessage').textContent=e.message;stage.hidden=true;document.body.classList.remove('in-experiment');}
  finally{starting=false;}
 }
-const PASSAGES_URL='passages_R-20261213.json?v=0.10.2';
+const PASSAGES_URL='passages_R-20261213.json?v=0.10.3';
 const PHASE_LABEL={guide:'',final_sick:'質問',post:'質問',question:'質問',break:'休憩',intro:'説明',demo:'見本',check:'確認',ready:'準備・静止',nod_start:'うなずきの合図を待っています',nod_end:'終了：うなずきの合図を待っています',pre:'文章を読み続けてください',watch:'文章を読み続けてください',stim:'文章を読み続けてください',rest:'休憩',blockgap:'休憩'};
 function draw(now){
  if(!run)return;

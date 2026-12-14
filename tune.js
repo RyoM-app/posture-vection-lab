@@ -1,8 +1,8 @@
 // 刺激の調整ページ（0.6.0、0.7.0 で画面の量・パターンごとの粒の数・3 パターンの比較を追加）。カメラ・記録は使わない。決めた値はプリセットとして端末内に保存し、実験の画面で使う。
-import { StimulusRenderer, MODES } from './stimulus.js?v=0.10.2';
-import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.10.2';
+import { StimulusRenderer, MODES } from './stimulus.js?v=0.10.3';
+import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.10.3';
 const unitOf = m => unitRaw(m) === 'deg/s' ? '°/s' : unitRaw(m);
-import { equalize, PATTERNS } from './equalize.js?v=0.10.2';
+import { equalize, PATTERNS } from './equalize.js?v=0.10.3';
 
 const $ = id => document.getElementById(id);
 const PASSAGE = '図書館の窓から見える一本の木は、季節によって姿を変える。春には小さな葉が開き、夏には道に大きな影を落とす。秋になると葉の色が変わり、冬には枝の形がはっきり見える。同じ場所でも、時間を変えて眺めると新しい発見がある。\n\nある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。';
