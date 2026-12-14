@@ -1,8 +1,8 @@
 // 刺激の調整ページ（0.6.0、0.7.0 で画面の量・パターンごとの粒の数・3 パターンの比較を追加）。カメラ・記録は使わない。決めた値はプリセットとして端末内に保存し、実験の画面で使う。
-import { StimulusRenderer, MODES } from './stimulus.js?v=0.10.4';
-import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.10.4';
+import { StimulusRenderer, MODES } from './stimulus.js?v=0.11.0';
+import { BASE_PRESET, ROLES, normalize, clonePreset, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, rateFor, unitOf as unitRaw, screenMetrics, dirFor } from './presets.js?v=0.11.0';
 const unitOf = m => unitRaw(m) === 'deg/s' ? '°/s' : unitRaw(m);
-import { equalize, PATTERNS } from './equalize.js?v=0.10.4';
+import { equalize, PATTERNS } from './equalize.js?v=0.11.0';
 
 const $ = id => document.getElementById(id);
 const PASSAGE = '図書館の窓から見える一本の木は、季節によって姿を変える。春には小さな葉が開き、夏には道に大きな影を落とす。秋になると葉の色が変わり、冬には枝の形がはっきり見える。同じ場所でも、時間を変えて眺めると新しい発見がある。\n\nある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。';
@@ -35,8 +35,8 @@ const FIELDS = {
   jitterAmp:   { get: p => p.jitter.ampCm, set: (p, v) => { p.jitter.ampCm = num(v, 0); }, live: true },
   jitterPeriod:{ get: p => p.jitter.periodSec, set: (p, v) => { p.jitter.periodSec = num(v, 1); }, live: true },
   count:       { get: p => p.counts[p.mode][p.amount], set: (p, v) => { p.counts[p.mode][p.amount] = clamp(Math.round(num(v, 1400)), 10, 12000); }, rebuild: true },
-  drumRadius:  { get: p => p.drumRadius, set: (p, v) => { p.drumRadius = num(v, 1.5); }, rebuild: true },
-  drumLength:  { get: p => p.drumLength, set: (p, v) => { p.drumLength = num(v, 8); }, rebuild: true },
+  drumRadius:  { get: p => p.drumRadius, set: (p, v) => { p.drumRadius = num(v, 5); }, rebuild: true },
+  drumLength:  { get: p => p.drumLength, set: (p, v) => { p.drumLength = num(v, 20); }, rebuild: true },
   pxPerCm:     { get: p => p.pxPerCm, set: (p, v) => { p.pxPerCm = clamp(num(v, 63), 10, 200); } },
   viewDistCm:  { get: p => p.viewDistCm, set: (p, v) => { p.viewDistCm = clamp(num(v, 35), 10, 100); } },
   dotSize:     { get: p => p.dotSize, set: (p, v) => { p.dotSize = num(v, 2.5); }, live: true },
@@ -56,7 +56,7 @@ const FIELDS = {
   eqHigh:      { get: p => p.screenDots.high, set: (p, v) => { p.screenDots.high = clamp(Math.round(num(v, 400)), 5, 5000); } },
   eqSpeed:     { get: p => p.screenSpeedDegS, set: (p, v) => { p.screenSpeedDegS = clamp(num(v, 4), 0.1, 60); } },
   eqDotMax:    { get: p => p.dotMaxPx, set: (p, v) => { p.dotMaxPx = clamp(num(v, 1.25), 0.5, 20); } },
-  eqDotMaxDrum: { get: p => p.dotMaxPxDrum, set: (p, v) => { p.dotMaxPxDrum = clamp(num(v, 1), 0.5, 20); } },
+  eqDotMaxDrum: { get: p => p.dotMaxPxDrum ?? '', set: (p, v) => { p.dotMaxPxDrum = v === '' || !(Number(v) > 0) ? null : clamp(Number(v), 0.5, 20); } },   // 空欄 ＝ 全体と同じ
 };
 function num(v, d) { const x = Number(v); return Number.isFinite(x) ? x : d; }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -250,10 +250,10 @@ function eqRun() {
   const p = cur(), W = innerWidth, band = Math.max(60, 0.11 * innerHeight), H = Math.max(100, innerHeight - 2 * band);
   const r = equalize(p, { size: { W, H }, seed: 1 }), f = (v, d = 1) => v === null || v === undefined ? '—' : Number(v).toFixed(d);
   const row = k => { const x = r.results[k];
-    return `<tr><td>${PATTERNS[k].label}</td>${['low', 'high'].map(a => `<td>${x[a].count}</td><td>${f(x[a].speed, 2)} ${unitOf(x[a].mode)}</td><td class="${x[a].ok ? '' : 'bad'}">${f(x[a].dots, 0)}</td><td class="${x[a].ok ? '' : 'bad'}">${f(x[a].meanSpeedDegS, 2)}</td><td>${f(x[a].coveragePct, 2)}</td>`).join('')}</tr>`; };
-  $('eqTable').innerHTML = '<tr><th rowspan="2">パターン</th><th colspan="5">少</th><th colspan="5">多</th></tr><tr>' + '<th>置く数</th><th>速さ</th><th>画面の粒</th><th>平均 °/s</th><th>被覆率 %</th>'.repeat(2) + '</tr>' + Object.keys(PATTERNS).map(row).join('');
+    return `<tr><td>${PATTERNS[k].label}</td>${['low', 'high'].map(a => `<td>${x[a].count}</td><td>${f(x[a].speed, 2)} ${unitOf(x[a].mode)}</td><td class="${x[a].ok ? '' : 'bad'}">${f(x[a].dots, 0)}</td><td class="${x[a].ok ? '' : 'bad'}">${f(x[a].meanSpeedDegS, 2)}</td><td>${f(x[a].coveragePct, 2)}</td><td>${f(x[a].meanRadiusPx, 2)}</td>`).join('')}</tr>`; };
+  $('eqTable').innerHTML = '<tr><th rowspan="2">パターン</th><th colspan="6">少</th><th colspan="6">多</th></tr><tr>' + '<th>置く数</th><th>速さ</th><th>画面の粒</th><th>平均 °/s</th><th>被覆率 %</th><th>平均の半径 px</th>'.repeat(2) + '</tr>' + Object.keys(PATTERNS).map(row).join('');
   const cr = a => r.coverageRatio[a] === null ? '—' : `${r.coverageRatio[a].toFixed(2)} 倍（${r.coverageRatio[a] <= 2.5 ? '2.5 倍以内' : '2.5 倍を超える'}）`;
-  $('eqNote').textContent = `目標：画面の粒 少 ${p.screenDots.low}・多 ${p.screenDots.high}（${(p.screenDots.high / p.screenDots.low).toFixed(1)} 倍）、平均の速さ ${p.screenSpeedDegS} °/s、粒の半径の上限 ${p.dotMaxPx} px（ドラム ${p.dotMaxPxDrum} px）。` +
+  $('eqNote').textContent = `目標：画面の粒 少 ${p.screenDots.low}・多 ${p.screenDots.high}（${(p.screenDots.high / p.screenDots.low).toFixed(1)} 倍）、平均の速さ ${p.screenSpeedDegS} °/s、粒の半径の上限 ${p.dotMaxPx} px（ドラム ${p.dotMaxPxDrum ?? '全体と同じ'}${p.dotMaxPxDrum ? ' px' : ''}）。` +
     `${r.allOk ? 'すべて目標の ±10% に入りました。' : '赤い値は ±10% に入っていません（置く数の上限などのため）。'}同じ量での被覆率の差（最大 ÷ 最小）：少 ${cr('low')}、多 ${cr('high')}。` +
     `計算した範囲 ${r.size.W}×${r.size.H} px、${r.computeMs} ms（${new Date().toLocaleTimeString()}）。実験では使うプリセット・画面の大きさで開始のたびに計算し直し、記録に残します。`;
 }

@@ -30,7 +30,7 @@ export const REVERSE_AT = MOTION_DEFAULTS.reverseSec;
 // depthFade・depthSize は「遠いほど薄く・小さく」の度合い（1 = 0.5.0 までと同じ、0 = 距離によらず一定）。
 // jitter は視点の小さな揺れ（axis: 'none'／'vertical'／'horizontal'、ampCm：振幅 cm、periodSec：周期 秒）。
 const DEFAULTS = { mode: 'wheel', R: 3, hub: 'up', layout: 'random', shape: 'cloud', density: 2, count: null, dotSize: 2.5, fov: 90, clearing: 0.55,
-  near: 0.4, far: 9, depthFade: 1, depthSize: 1, jitter: { axis: 'none', ampCm: 0, periodSec: 1 }, drumRadius: 1.5, drumLength: 8, dotMaxPx: null };
+  near: 0.4, far: 9, depthFade: 1, depthSize: 1, jitter: { axis: 'none', ampCm: 0, periodSec: 1 }, drumRadius: 5, drumLength: 20, dotMaxPx: null };   // 0.11.0：ドラムの筒 1.5 → 5 m、長さ 8 → 20 m
 const LV = 10, MAXN = 40000, MAXWORLD = 45000, MAXWORLD_COUNT = 150000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -88,7 +88,7 @@ export class StimulusRenderer {
       }
     } else if (mode === 'drum') {
       // 筒の内壁。軸は左右（x）、観測者は軸の上（原点）。半径 drumRadius、長さ drumLength（m）
-      const r = clamp(Number(cfg.drumRadius) || 1.5, 0.3, 20), Ld = clamp(Number(cfg.drumLength) || 8, 0.5, 100);
+      const r = clamp(Number(cfg.drumRadius) || 5, 0.3, 20), Ld = clamp(Number(cfg.drumLength) || 20, 0.5, 100);
       const fracPhi = Math.min(1, 2 * Math.atan(tV) / TAU), fracX = Math.min(1, 2 * r * tH / Ld);
       const n = Math.min(MAXW, Math.round(nVis / Math.max(1e-3, fracPhi * fracX)));
       if (grid) {
@@ -186,7 +186,7 @@ export class StimulusRenderer {
     const fl = this.flip, L = this.L, Z = this.Z;
     // 画面の量（0.7.0）：描いた粒の数、被覆率 = Σπr² ÷ 画面の面積、平均の速さ = 前のフレームにも描いた粒の画面上の速さの平均（px/s）
     const fno = ++this.frameNo, prevF = fno - 1, ppx = this.px, ppy = this.py, pf = this.pf, jump = 0.25 * Math.min(W, H);
-    let nd = 0, area = 0, vs = 0, vn = 0;
+    let nd = 0, area = 0, sumR = 0, vs = 0, vn = 0;
     for (let i = 0; i < n; i++) {
       const px = w[3 * i], py = w[3 * i + 1], pz = w[3 * i + 2];
       let xc = px, yc, zc;
@@ -211,12 +211,12 @@ export class StimulusRenderer {
       let rr = rad0 * (1 - sz + sz * clamp(4 / d, 0.6, 3.5));
       if (cfg.dotMaxPx > 0 && rr > cfg.dotMaxPx) rr = cfg.dotMaxPx;   // 0.10.0：画面上の粒の半径の上限（V1）
       if (this.emit(sx, sy, rr, a)) {
-        nd++; area += Math.PI * rr * rr;
+        nd++; area += Math.PI * rr * rr; sumR += rr;
         if (dt > 0 && pf[i] === prevF) { const dd = Math.hypot(sx - ppx[i], sy - ppy[i]); if (dd < jump) { vs += dd / dt; vn++; } }
         ppx[i] = sx; ppy[i] = sy; pf[i] = fno;
       }
     }
-    this.stats = { dots: nd, coverage: area / (W * H), meanSpeedPx: vn ? vs / vn : (dt > 0 ? 0 : null) };
+    this.stats = { dots: nd, coverage: area / (W * H), meanRadiusPx: nd ? sumR / nd : null, meanSpeedPx: vn ? vs / vn : (dt > 0 ? 0 : null) };
     if (paint) this.flush(); else this.bn = 0;
   }
 }

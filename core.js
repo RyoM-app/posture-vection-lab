@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.10.4';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.10.4';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.11.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.11.0';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.10.4';
+const APP_VERSION='vection-0.11.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -453,6 +453,7 @@ function endRecord(reason='user'){
   lockSettings(false);$('endRecord').disabled=true;$('exportCsv').disabled=false;$('exportJson').disabled=false;
   refreshSessionSelect();updateSaveStatus();
   checkpoint();updateRecording();
+  autoSaveSession(['exportJson','exportCsv','exportEvents']);   // 0.11.0：自動で保存
 }
 $('endRecord').addEventListener('click',()=>endRecord());
 function updateRecording(){
@@ -547,3 +548,17 @@ function updateResponses(s,trials){
  return state.responseSaveTask;
 }
 export const lab={updateResponses,state:()=>state,startRecording,endRecord,checkpoint,selectedSession,download,csvCell,wallMs,log:(type,detail={})=>{if(state.session){const t=performance.now();state.session.events.push({t,wall_ms:wallMs(t),type,...detail});}}};
+
+// 0.11.0：回が終わったら、押さなくても保管（端末の中）と JSON・CSV のダウンロードを始める。失敗したら画面いっぱいに知らせる
+function autoSaveSession(ids){
+  const s=state.session;if(!s)return;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  archiveSession(s).catch(()=>{}).then(async()=>{
+    try{
+      for(const [i,id] of ids.entries()){if(i)await wait(900);if(state.session!==s||state.recording)return;$('sessionSelect').value='current';$(id).disabled=false;$(id).click();}
+      status(`記録を自動で保存しました（${s.meta.id}）。ファイルが保存されたかは、端末のダウンロードの一覧で確かめてください。`);
+    }catch(e){$('unsavedBig').hidden=false;}
+  });
+}
+$('unsavedSave').addEventListener('click',()=>{$('unsavedBig').hidden=true;$('sessionSelect').value='current';$('exportJson').click();setTimeout(()=>$('exportCsv').click(),900);});
+$('unsavedClose').addEventListener('click',()=>{$('unsavedBig').hidden=true;});

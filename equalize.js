@@ -2,8 +2,8 @@
 // 各パターン・各量について、見えないところで 1 秒ぶん描かずに計算し、画面上の粒の数と平均の速さ（°/s）が
 // プリセットの目標（screenDots.low／high、screenSpeedDegS）の ±10% に入るよう、置く粒の数（count）と速さを比例で直す（最大 3 回）。
 // 実験（experiment.js）と調整ページ（tune.js）で同じ計算を使う。
-import { StimulusRenderer } from './stimulus.js?v=0.10.4';
-import { renderCfg, screenMetrics, dotCap } from './presets.js?v=0.10.4';
+import { StimulusRenderer } from './stimulus.js?v=0.11.0';
+import { renderCfg, screenMetrics, dotCap } from './presets.js?v=0.11.0';
 
 export const EQ_VERSION = 'E-20261213';
 // V1 v20 のパターン。ホイール上部（hub = down）と下部（hub = up）は別のパターンとして扱う。ホイールは管の壁（tube）
@@ -19,13 +19,13 @@ export const ALL_COMBOS = Object.keys(PATTERNS).flatMap(k => ['low', 'high'].map
 export function measure(P, pattern, count, speed, size, seed, seconds = 1, fps = 60) {
   const cfg = renderCfg(P, { ...PATTERNS[pattern].over, count: Math.round(count), dotMaxPx: dotCap(P, PATTERNS[pattern].over.mode) });
   const r = new StimulusRenderer(document.createElement('canvas'), cfg, seed, size);
-  let n = 0, dots = 0, cov = 0, deg = 0;
+  let n = 0, dots = 0, cov = 0, deg = 0, rad = 0, rn = 0;
   for (let k = 0; k <= seconds * fps; k++) {
     r.draw(1 / fps, speed, false);
     if (!k) continue;   // 最初のフレームは前の位置がないので速さを測れない
-    const sm = screenMetrics(r.stats, P); n++; dots += sm.dots; cov += sm.coveragePct; deg += sm.meanSpeedDegS ?? 0;
+    const sm = screenMetrics(r.stats, P); n++; dots += sm.dots; cov += sm.coveragePct; deg += sm.meanSpeedDegS ?? 0; if (sm.meanRadiusPx !== null) { rad += sm.meanRadiusPx; rn++; }
   }
-  return { dots: dots / n, coveragePct: cov / n, meanSpeedDegS: deg / n };
+  return { dots: dots / n, coveragePct: cov / n, meanSpeedDegS: deg / n, meanRadiusPx: rn ? rad / rn : null };
 }
 
 // P：プリセット（normalize 済み）、size：粒を描く範囲の大きさ {W, H}（CSS px）、seed：実験と同じ乱数の種
@@ -43,7 +43,7 @@ export function equalize(P, { size, seed = 1, combos = ALL_COMBOS, iterations = 
     }
     const r3 = v => Math.round(v * 1000) / 1000;
     (out[pat] ??= {})[amount] = { pattern: pat, amount, mode, count: Math.round(count), speed: r3(speed), target,
-      dots: r3(m.dots), coveragePct: r3(m.coveragePct), meanSpeedDegS: r3(m.meanSpeedDegS), iterations: it, ok: within(m) };
+      dots: r3(m.dots), coveragePct: r3(m.coveragePct), meanSpeedDegS: r3(m.meanSpeedDegS), meanRadiusPx: m.meanRadiusPx === null ? null : r3(m.meanRadiusPx), iterations: it, ok: within(m) };
   }
   // 同じ量どうしの被覆率の比（最大 ÷ 最小）。1.5 以内を目安にする
   const covRatio = {};

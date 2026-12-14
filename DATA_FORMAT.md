@@ -1,4 +1,4 @@
-# posture-vection-lab 0.10.4 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.11.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -273,3 +273,16 @@ Q-20261213 との対応：`felt_not_pressed` → `during`。向きの 7 択 → 
 
 ## 0.10.4
 プリセットに `dotMaxPxDrum`（ドラムだけの粒の半径の上限、px、既定 1）を足した。`meta.experiment.equalize.targets` にも `dotMaxPxDrum` を入れる。
+
+## 0.11.0
+| 場所 | キー | 中身 |
+|---|---|---|
+| `stimulus_start` | `presetHash` | その試行で使ったプリセットの中身（名前・保存時刻を除く）から作った識別子（`S-` ＋ 16 進 8 桁、キーを並べ替えた JSON の FNV-1a 32 bit）。同じ値なら同じ刺激の設定 |
+| | `cfgHash` | その試行で実際に描いた設定（そろえた粒の数・粒の上限・形・向きなどを含む）から作った識別子 |
+| `meta.experiment` | `presetHashes` | 役割（main・demo・v2）ごとのプリセットの識別子 |
+| `meta.experiment.equalize.results[パターン][量]` | `meanRadiusPx` | 画面上の粒の平均の半径（px） |
+| プリセット | `drumRadius`・`drumLength` | 既定 5 m・20 m（0.10.4 までは 1.5 m・8 m） |
+| | `dotMaxPxDrum` | 既定 null（全体の `dotMaxPx` と同じ） |
+
+- Q-20261214 と Q-20261214b の対応は「0.10.3（質問 Q-20261214b）」のとおり（`up`・`down` → `vertical`）
+- 回が終わると、押さなくても JSON・計測 CSV・イベント CSV のダウンロードを始める（中身は今までと同じ）

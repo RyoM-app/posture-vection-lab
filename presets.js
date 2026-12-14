@@ -2,12 +2,12 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.10.4';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.11.0';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';
 // 0.10.4：形ごとの粒の半径の上限（ドラムだけ別）
-export const dotCap = (P, mode) => mode === 'drum' ? P.dotMaxPxDrum : P.dotMaxPx;
+export const dotCap = (P, mode) => mode === 'drum' && P.dotMaxPxDrum > 0 ? P.dotMaxPxDrum : P.dotMaxPx;
 export const ROLES = { main: '本番の基準', demo: '見本', v2: 'V2 用' };
 
 // 既定値は 0.5.0 までの実験の既定（速さ 50%、密度「中」＝1400 個、直径 2.5 px、画角 90°、中央の空き 0.55、R 3 m）と同じ見え方
@@ -21,7 +21,7 @@ export const BASE_PRESET = Object.freeze({
   count: 1400, dotSize: 2.5, layout: 'random', shape: 'cloud',
   // 0.7.0：粒の数（見える範囲の数の目安）をパターンごとに「少なめ」「多め」で持つ。V1 の「量」はこれで変える。count は旧版との互換用
   counts: { drum: { low: 700, high: 1400 }, wheel: { low: 700, high: 1400 }, stream: { low: 700, high: 1400 } },
-  drumRadius: 1.5, drumLength: 8,                         // 0.7.0：ドラムの筒（m）
+  drumRadius: 5, drumLength: 20,                          // 0.7.0：ドラムの筒（m）。0.11.0：1.5 → 5 m、8 → 20 m（設計担当の回答 12/15）
   pxPerCm: 63, viewDistCm: 35,                            // 0.7.0：画面上の速さを視角にするための値（画面 1 cm あたりの CSS px、視距離 cm）
   near: 0.4, far: 9, depthFade: 1, depthSize: 1,
   fov: 90, clearing: 0.55, blend: 'difference',
@@ -29,7 +29,7 @@ export const BASE_PRESET = Object.freeze({
   // 0.8.0：V2 で使う量・提示のしかた（調整ページの「いま見ている量」「提示のしかた」「加速の時間」を保存する）
   amount: 'high', style: 'appear', onsetSec: 2.5,
   // 0.10.0（V1 v20）：画面上の粒の数と平均の速さの目標（全パターン共通）。実験の開始前に、各パターン・各量の粒の数と速さをこの目標に合わせて自動で決める
-  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 1.25, dotMaxPxDrum: 1,   // 0.10.2：粒の半径の上限 4 → 1.25 px（被覆率の差を約 2 倍に）。0.10.4：ドラムだけ別の上限（点が全部近くにあり上限いっぱいに揃うため）
+  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 1.25, dotMaxPxDrum: null,   // 0.10.2：粒の半径の上限 4 → 1.25 px（被覆率の差を約 2 倍に）。0.10.4：ドラムだけ別の上限（点が全部近くにあり上限いっぱいに揃うため）
 });
 // 見本の既定：ストリーム・前進・速め（最大の 75%）
 export const DEMO_PRESET = Object.freeze({ ...BASE_PRESET, mode: 'stream', dir: 1, speeds: { ...BASE_PRESET.speeds, stream: 4.5 } });
@@ -59,7 +59,7 @@ export function normalize(p) {
   for (const a of ['low', 'high']) q.screenDots[a] = Math.max(5, Math.min(5000, Math.round(Number(q.screenDots[a]) || BASE_PRESET.screenDots[a])));
   q.screenSpeedDegS = Math.max(0.1, Math.min(60, Number(q.screenSpeedDegS) || BASE_PRESET.screenSpeedDegS));
   q.dotMaxPx = Math.max(0.5, Math.min(20, Number(q.dotMaxPx) || BASE_PRESET.dotMaxPx));
-  q.dotMaxPxDrum = Math.max(0.5, Math.min(20, Number(q.dotMaxPxDrum) || BASE_PRESET.dotMaxPxDrum));
+  q.dotMaxPxDrum = Number(q.dotMaxPxDrum) > 0 ? Math.max(0.5, Math.min(20, Number(q.dotMaxPxDrum))) : null;   // 0.11.0：null ＝ 全体の上限と同じ
   return q;
 }
 
@@ -134,7 +134,7 @@ export function screenMetrics(stats, p) {
   const pxPerCm = p?.pxPerCm || 63, D = p?.viewDistCm || 35;
   const deg = stats.meanSpeedPx === null ? null : stats.meanSpeedPx / pxPerCm / D * 180 / Math.PI;
   const cov = stats.coverage * 100;
-  return { dots: stats.dots, coveragePct: cov, meanSpeedPxS: stats.meanSpeedPx, meanSpeedDegS: deg, flow: deg === null ? null : cov * deg };
+  return { dots: stats.dots, coveragePct: cov, meanRadiusPx: stats.meanRadiusPx ?? null, meanSpeedPxS: stats.meanSpeedPx, meanSpeedDegS: deg, flow: deg === null ? null : cov * deg };
 }
 // 時刻 t（秒）の速さ（符号つき、＋＝前進）。tt = {mode, dir, motion, speedScale}（speedScale：静止対照は 0）
 export function rateFor(p, t, tt = {}) {
@@ -142,3 +142,11 @@ export function rateFor(p, t, tt = {}) {
   return dir * scale * (p.speeds[mode] ?? 0) * motionFactor(motion, t, p.motionParams);
 }
 export const unitOf = mode => MODES[mode]?.unit ?? '';
+
+// 0.11.0：プリセットの中身から作る短い識別子（キーを並べ替えた JSON の FNV-1a 32 bit）。同じ刺激の設定かを機械的に比べるため
+const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
+export function presetHash(p) {
+  const { name, savedAt, updatedAt, ...body } = p || {}; const str = stable(body); let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return 'S-' + h.toString(16).padStart(8, '0');
+}
