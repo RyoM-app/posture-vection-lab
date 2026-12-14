@@ -1,4 +1,4 @@
-# posture-vection-lab 0.10.3 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.10.4 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
@@ -270,3 +270,6 @@ Q-20261213 との対応：`felt_not_pressed` → `during`。向きの 7 択 → 
 
 ## 0.10.3（質問 Q-20261214b）
 `direction` の `vertical`（上か下へ）を `up`（上へ）と `down`（下へ）に分けた。ほかのキーは Q-20261214 と同じ。Q-20261214 と合わせて扱うときは `up`・`down` → `vertical`。Q-20261213 の 7 択からは `up` → `up`、`down` → `down`。
+
+## 0.10.4
+プリセットに `dotMaxPxDrum`（ドラムだけの粒の半径の上限、px、既定 1）を足した。`meta.experiment.equalize.targets` にも `dotMaxPxDrum` を入れる。

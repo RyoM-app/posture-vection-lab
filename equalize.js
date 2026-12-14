@@ -2,8 +2,8 @@
 // 各パターン・各量について、見えないところで 1 秒ぶん描かずに計算し、画面上の粒の数と平均の速さ（°/s）が
 // プリセットの目標（screenDots.low／high、screenSpeedDegS）の ±10% に入るよう、置く粒の数（count）と速さを比例で直す（最大 3 回）。
 // 実験（experiment.js）と調整ページ（tune.js）で同じ計算を使う。
-import { StimulusRenderer } from './stimulus.js?v=0.10.3';
-import { renderCfg, screenMetrics } from './presets.js?v=0.10.3';
+import { StimulusRenderer } from './stimulus.js?v=0.10.4';
+import { renderCfg, screenMetrics, dotCap } from './presets.js?v=0.10.4';
 
 export const EQ_VERSION = 'E-20261213';
 // V1 v20 のパターン。ホイール上部（hub = down）と下部（hub = up）は別のパターンとして扱う。ホイールは管の壁（tube）
@@ -17,7 +17,7 @@ export const ALL_COMBOS = Object.keys(PATTERNS).flatMap(k => ['low', 'high'].map
 
 // 1 回の測定：count 個（見える範囲の目安）・速さ speed で seconds 秒ぶん描かずに計算し、画面上の量の平均を返す
 export function measure(P, pattern, count, speed, size, seed, seconds = 1, fps = 60) {
-  const cfg = renderCfg(P, { ...PATTERNS[pattern].over, count: Math.round(count), dotMaxPx: P.dotMaxPx });
+  const cfg = renderCfg(P, { ...PATTERNS[pattern].over, count: Math.round(count), dotMaxPx: dotCap(P, PATTERNS[pattern].over.mode) });
   const r = new StimulusRenderer(document.createElement('canvas'), cfg, seed, size);
   let n = 0, dots = 0, cov = 0, deg = 0;
   for (let k = 0; k <= seconds * fps; k++) {
@@ -52,6 +52,6 @@ export function equalize(P, { size, seed = 1, combos = ALL_COMBOS, iterations = 
     covRatio[a] = v.length > 1 ? Math.round(1000 * Math.max(...v) / Math.min(...v)) / 1000 : null;
   }
   return { version: EQ_VERSION, size: { W: Math.round(size.W), H: Math.round(size.H) }, seed, tolerance: tol, maxIterations: iterations, measureSeconds: 1,
-    targets: { screenDots: { ...P.screenDots }, screenSpeedDegS: P.screenSpeedDegS, dotMaxPx: P.dotMaxPx }, results: out, coverageRatio: covRatio,
+    targets: { screenDots: { ...P.screenDots }, screenSpeedDegS: P.screenSpeedDegS, dotMaxPx: P.dotMaxPx, dotMaxPxDrum: P.dotMaxPxDrum }, results: out, coverageRatio: covRatio,
     allOk: Object.values(out).every(x => Object.values(x).every(y => y.ok)), computeMs: Math.round(performance.now() - t0) };
 }

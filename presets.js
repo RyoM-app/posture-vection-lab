@@ -2,10 +2,12 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.10.3';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.10.4';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';
+// 0.10.4：形ごとの粒の半径の上限（ドラムだけ別）
+export const dotCap = (P, mode) => mode === 'drum' ? P.dotMaxPxDrum : P.dotMaxPx;
 export const ROLES = { main: '本番の基準', demo: '見本', v2: 'V2 用' };
 
 // 既定値は 0.5.0 までの実験の既定（速さ 50%、密度「中」＝1400 個、直径 2.5 px、画角 90°、中央の空き 0.55、R 3 m）と同じ見え方
@@ -27,7 +29,7 @@ export const BASE_PRESET = Object.freeze({
   // 0.8.0：V2 で使う量・提示のしかた（調整ページの「いま見ている量」「提示のしかた」「加速の時間」を保存する）
   amount: 'high', style: 'appear', onsetSec: 2.5,
   // 0.10.0（V1 v20）：画面上の粒の数と平均の速さの目標（全パターン共通）。実験の開始前に、各パターン・各量の粒の数と速さをこの目標に合わせて自動で決める
-  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 1.25,   // 0.10.2：粒の半径の上限 4 → 1.25 px（被覆率の差を約 2 倍に）
+  screenDots: { low: 60, high: 400 }, screenSpeedDegS: 4, dotMaxPx: 1.25, dotMaxPxDrum: 1,   // 0.10.2：粒の半径の上限 4 → 1.25 px（被覆率の差を約 2 倍に）。0.10.4：ドラムだけ別の上限（点が全部近くにあり上限いっぱいに揃うため）
 });
 // 見本の既定：ストリーム・前進・速め（最大の 75%）
 export const DEMO_PRESET = Object.freeze({ ...BASE_PRESET, mode: 'stream', dir: 1, speeds: { ...BASE_PRESET.speeds, stream: 4.5 } });
@@ -57,6 +59,7 @@ export function normalize(p) {
   for (const a of ['low', 'high']) q.screenDots[a] = Math.max(5, Math.min(5000, Math.round(Number(q.screenDots[a]) || BASE_PRESET.screenDots[a])));
   q.screenSpeedDegS = Math.max(0.1, Math.min(60, Number(q.screenSpeedDegS) || BASE_PRESET.screenSpeedDegS));
   q.dotMaxPx = Math.max(0.5, Math.min(20, Number(q.dotMaxPx) || BASE_PRESET.dotMaxPx));
+  q.dotMaxPxDrum = Math.max(0.5, Math.min(20, Number(q.dotMaxPxDrum) || BASE_PRESET.dotMaxPxDrum));
   return q;
 }
 
