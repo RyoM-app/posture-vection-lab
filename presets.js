@@ -2,7 +2,7 @@
 // 端末内（localStorage）に保存し、JSON で書き出し・読み込みできる。
 // 速さは形ごとに持つ（ドラム・ホイール：°/s、ストリーム：m/s）。V1 は「本番の基準」の形・動き方・向きだけを条件ごとに上書きするので、
 // 形を変えたときはその形の速さを使う。
-import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.11.0';
+import { MODES, MOTION_DEFAULTS, motionFactor } from './stimulus.js?v=0.12.0';
 
 export const PRESET_FORMAT = 'S-20261209';
 export const STORE_KEY = 'posture-vection-lab.presets.v1';

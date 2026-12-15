@@ -2,6 +2,11 @@
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
+## 0.12.0 で増えたもの・変わったもの（既存のキーは消していない）
+- `meta.subject.attempt`（同じ被験者・実験モードの何回目の試みか、この端末で）・`meta.subject.mode`（v1／v2 など）。`meta.subject.run` はいつも空
+- ファイル名（`meta.id`）：`被験者ID_実験モード_vection_開始時刻`
+- `meta.experiment.seedRule`：種の決め方（`FNV-1a(subjectId|runLabel)`、runLabel はいつも空）
+
 ## 被験者・時計（`meta`）
 | キー | 中身 |
 |---|---|

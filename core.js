@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.11.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.11.0';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.12.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.12.0';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.11.0';
+const APP_VERSION='vection-0.12.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -390,7 +390,7 @@ async function writeCheckpoint(reset){
   }catch{state.storageOK=false;}
   finally{state.saveBusy=false;}
 }
-function lockSettings(locked){for(const id of ['hfov','irisMm','knownDistance','subjectId','subjectCondition','runLabel','subjectMemo','estL','estK'])if($(id))$(id).disabled=locked;}
+function lockSettings(locked){for(const id of ['hfov','irisMm','knownDistance','subjectId','subjectCondition','subjectMemo','estL','estK'])if($(id))$(id).disabled=locked;}
 $('record').addEventListener('click',()=>{
   if(state.recording||state.recordStarting||!state.running||!state.baseline)return;
   if(state.dirty){
@@ -434,7 +434,10 @@ async function startRecording(){
 }
 function beginSession(){
   const subject=subjectInfo(),stamp=new Date().toISOString().replace(/[:.]/g,'-');
-  const id=subject.id?`${subject.id}_${subject.run||'run'}_vection_${stamp}`:`posture-vection-${stamp}`;
+  // 0.12.0：P01_v1_vection_<時刻>（v1・v2 は実験モード）。何回目の試みかは subject.attempt（この端末で、同じ被験者・モードの回数）
+  const mode=$('runMode')?.value||'run';
+  if(subject.id){const key='posture-vection.attempts.v1';let c={};try{c=JSON.parse(localStorage.getItem(key))||{};}catch{}const k=`${subject.id}_${mode}`;c[k]=(c[k]||0)+1;try{localStorage.setItem(key,JSON.stringify(c));}catch{}subject.attempt=c[k];subject.mode=mode;}
+  const id=subject.id?`${subject.id}_${mode}_vection_${stamp}`:`posture-vection-${stamp}`;
   // Date.now() と performance.now() を続けて読み、wall_ms の基準にする。
   const clock={dateNowMs:Date.now(),perfNowMs:performance.now(),timeOrigin:performance.timeOrigin};
   state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},setup:state.baseline?.setup??null,distanceCalibration:state.calibration?{...state.calibration}:null,estimate:estimateMeta(),
