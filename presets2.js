@@ -1,6 +1,6 @@
 // 刺激のプリセット（形式 S-20261216、0.14.0）。新しい刺激（stimulus2.js）用。旧の版（presets.js）とは別の場所に保存する。
 // 関数の名前と形は presets.js と同じにしてある（experiment.js が版で入れ替えて使う）。
-import { MODES, STIM_VERSION } from './stimulus2.js?v=0.14.0';
+import { MODES, STIM_VERSION } from './stimulus2.js?v=0.14.1';
 
 export const PRESET_FORMAT = 'S-20261216';
 export const STORE_KEY = 'posture-vection-lab.presets.S-20261216';

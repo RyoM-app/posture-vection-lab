@@ -1,14 +1,17 @@
 // 調整ページ（刺激の版 S-20261216、0.14.0）。項目は依頼書 7. のとおり（パターン・向き・配置・量と各密度・ω・R・点の最大の直径・最大になる距離・中央の空き・far）
-import { StimulusRenderer } from './stimulus2.js?v=0.14.0';
-import { BASE_PRESET, normalize, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, screenMetrics, dirFor, ROLES } from './presets2.js?v=0.14.0';
-import { PAT2, measureTable } from './measure2.js?v=0.14.0';
+import { StimulusRenderer } from './stimulus2.js?v=0.14.1';
+import { BASE_PRESET, normalize, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, screenMetrics, dirFor, ROLES } from './presets2.js?v=0.14.1';
+import { PAT2, measureTable } from './measure2.js?v=0.14.1';
 
 const $ = id => document.getElementById(id);
 const SEED = 1;   // 調整ページの空間の種（実験では被験者 ID から決める）
 let P = normalize(BASE_PRESET), pattern = 'wheelT', dirLevel = 'fall', playing = true, t = 0, last = performance.now(), renderer = null, hist = [];
 
 function cfgNow() { const pat = pattern === 'static' ? 'wheelT' : pattern; return renderCfg(P, { ...PAT2[pat].over, layout: P.layout, amount: P.amount }); }
-function rateNow() { return pattern === 'static' ? 0 : dirFor(dirLevel) * P.omega; }
+const READY_SEC = 5;   // 本番の準備（新の版の V1）と同じ
+const tStim = () => t - ($('showReady').checked ? READY_SEC : 0);   // 提示の始まりからの時間（準備中は負）
+function rateNow() { const ts = tStim(); if (pattern === 'static' || ts < 0) return 0; return dirFor(dirLevel) * P.omega * (P.style === 'onset' ? Math.min(1, ts / P.onsetSec) : 1); }
+const blankNow = () => tStim() < 0 && P.style === 'appear';   // 出現の準備は点なし
 function rebuild() { renderer.configure(cfgNow()); t = 0; hist = []; showNotes(); }
 function showNotes() {
   const v = P.omega * Math.PI / 180 * P.R;
@@ -30,13 +33,17 @@ function fromForm() {
   const pat = pattern === 'static' ? 'wheelT' : pattern; Object.assign(q, PAT2[pat].over); q.dir = dirFor(dirLevel);
   P = normalize(q);
 }
+$('onset25').onclick = () => { $('onsetSec').value = 2.5; $('onsetSec').dispatchEvent(new Event('change')); };
+$('onset5').onclick = () => { $('onsetSec').value = 5; $('onsetSec').dispatchEvent(new Event('change')); };
+$('showReady').onchange = rebuild;
 for (const id of [...Object.keys(fields), 'layout', 'amount', 'style', 'pattern', 'dir']) $(id).addEventListener('change', () => { try { fromForm(); rebuild(); } catch (e) { $('presetMsg').textContent = e.message; } });
 
 // ---- 描画 ----
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing) { t += dt; renderer.draw(dt, rateNow()); const sm = screenMetrics(renderer.stats, P); hist.push([now, sm]); while (hist.length && hist[0][0] < now - 1000) hist.shift(); }
-  $('clock').textContent = `${t.toFixed(1)} 秒`;
+  if (playing) { t += dt; if (blankNow()) { renderer.ctx.clearRect(0, 0, renderer.W, renderer.H); hist = []; } else { renderer.draw(dt, rateNow()); const sm = screenMetrics(renderer.stats, P); hist.push([now, sm]); } while (hist.length && hist[0][0] < now - 1000) hist.shift(); }
+  { const ts = tStim(); $('clock').textContent = ts < 0 ? `準備 ${ts.toFixed(1)} 秒` : `${ts.toFixed(1)} 秒${P.style === 'onset' && ts < P.onsetSec ? '（加速中）' : ''}`; }
+  if (!hist.length && blankNow()) { $('liveMetrics').textContent = '準備中（点なし）'; $('info').textContent = ''; }
   if (hist.length) {
     const m = k => { const v = hist.map(h => h[1][k]).filter(x => x !== null && Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     const f = (v, d = 1) => v === null ? '—' : v.toFixed(d);
@@ -77,7 +84,7 @@ $('presetImport').onchange = async e => { const f = e.target.files[0]; if (!f) r
 $('resetDefault').onclick = () => { P = normalize(BASE_PRESET); pattern = 'wheelT'; dirLevel = 'fall'; toForm(); rebuild(); };
 
 // ---- 文章（実験と同じ文章集の 2 本） ----
-fetch('passages_R-20261217.json?v=0.14.0').then(r => r.json()).then(d => { $('passage').textContent = [d.passages.t01, d.passages.t02].join('\n\n'); }).catch(() => {});
+fetch('passages_R-20261217.json?v=0.14.1').then(r => r.json()).then(d => { $('passage').textContent = [d.passages.t01, d.passages.t02].join('\n\n'); }).catch(() => {});
 
 renderer = new StimulusRenderer($('stimulus'), cfgNow(), SEED);
 toForm(); refreshPresets(); showNotes(); requestAnimationFrame(loop);

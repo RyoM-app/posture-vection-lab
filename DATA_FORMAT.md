@@ -13,6 +13,9 @@
   - `stimulus_end.screen.meanDiameterPxMean`：平均の直径（px）
   - 新の版の `speedAbs` は ω（°/s）。ストリームも ω で持ち、v = ω × R で進む
   - `meta.experiment.equalize` は出さない（そろえない）
+- 準備の秒数：`meta.experiment.readySeconds`（新の版の V1 は 5、ほかは 3）、`v1Design.readySeconds`・`v1Design.ready`。`stimulus_start.stim2.readySec`
+- `stimulus_start.readyBaseline`（新の版の V1）：試行ごとの頭の傾きの基準。準備の終わり 4 秒（始めの 1 秒を除く）の有効なフレームの中央値。`rule`・`windowSec`・`frames`・`headInclination`・`headDelta`・`pitch`・`cvaEstSmooth`・`distanceCm`
+- `v1Design.onsetSec`：本番の基準のプリセットの加速の時間（調整ページで決める、既定 2.5 秒）
 - 新の版のラベル：`wheel_<向き>_<量>_<提示>`、`wheelGrid_<向き>_high_appear`、`wheelB_<向き>_high_appear`、`drum_…`、`stream_…`、`static_appear_high`、`static_onset_low`
 - 文章集 `R-20261217`（新の版）。旧の版は `R-20261216` のまま
 

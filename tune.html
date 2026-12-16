@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151d">
   <title>姿勢・ベクションラボ — 刺激の調整（S-20261216）</title>
-  <link rel="stylesheet" href="tune.css?v=0.14.0">
+  <link rel="stylesheet" href="tune.css?v=0.14.1">
 </head>
 <body>
 <section id="stage" aria-label="刺激">
@@ -22,7 +22,7 @@
 </section>
 
 <aside id="panel" aria-label="刺激の設定">
-  <p class="head">刺激の調整（新の版 S-20261216） <small>0.14.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a> ・ <a href="tune_old.html">旧の調整ページ</a></small></p>
+  <p class="head">刺激の調整（新の版 S-20261216） <small>0.14.1 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a> ・ <a href="tune_old.html">旧の調整ページ</a></small></p>
   <p class="note">一様な密度で点を置いた 1 つの空間の中で、カメラの動きだけを変えます。変えた値はすぐに反映されます。</p>
 
   <fieldset><legend>見るもの</legend>
@@ -52,9 +52,12 @@
     <p class="note" id="measureNote"></p>
   </fieldset>
 
-  <fieldset><legend>V2 用 <small>（V2 用のプリセットで使う）</small></legend>
-    <label>提示のしかた<select id="style"><option value="appear">出現（最初から ω）</option><option value="onset">動き出し（0 から加速）</option></select></label>
-    <label>動き出しの加速の時間（秒）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5"></label>
+  <fieldset><legend>提示のしかた <small>（見比べ用。保存すると V1 の動き出しの加速の時間・V2 の提示のしかたに使う）</small></legend>
+    <label>提示のしかた<select id="style"><option value="appear">出現（準備は点なし、開始で最初から ω）</option><option value="onset">動き出し（準備は止まった点、開始で 0 から ω へ加速）</option></select></label>
+    <label>動き出しの加速の時間 onsetSec（秒）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5"></label>
+    <div class="row"><button id="onset25">2.5 秒</button><button id="onset5">5 秒</button></div>
+    <label><input id="showReady" type="checkbox" checked style="display:inline;width:auto;min-height:0"> 「最初から」で、本番と同じ準備 5 秒から見せる</label>
+    <p class="note">「最初から」を押すと、準備 5 秒 → 提示の順に再生します（左上の秒は提示の始まりからの時間。準備中は負の値）。</p>
   </fieldset>
 
   <fieldset><legend>プリセット（端末内に保存・形式 S-20261216）</legend>
@@ -67,6 +70,6 @@
     <p class="note" id="presetMsg"></p>
   </fieldset>
 </aside>
-<script type="module" src="tune2.js?v=0.14.0"></script>
+<script type="module" src="tune2.js?v=0.14.1"></script>
 </body>
 </html>
