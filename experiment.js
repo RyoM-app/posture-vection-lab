@@ -1,8 +1,8 @@
-import {lab} from './core.js?v=0.12.0';
-import './setup.js?v=0.12.0';   // 0.9.0：V1 用のスタンドの設置補助
-import {StimulusRenderer,MODES,motionFactor,REVERSE_AT} from './stimulus.js?v=0.12.0';
-import {loadStore,resolveRole,resolveName,renderCfg,ROLES,dirFor,DIR_LEVELS,screenMetrics,dotCap,presetHash} from './presets.js?v=0.12.0';
-import {equalize,PATTERNS} from './equalize.js?v=0.12.0';   // 0.10.0：画面上の粒の数と速さをパターン間でそろえる
+import {lab} from './core.js?v=0.13.0';
+import './setup.js?v=0.13.0';   // 0.9.0：V1 用のスタンドの設置補助
+import {StimulusRenderer,MODES,motionFactor,REVERSE_AT} from './stimulus.js?v=0.13.0';
+import {loadStore,resolveRole,resolveName,renderCfg,ROLES,dirFor,DIR_LEVELS,screenMetrics,dotCap,presetHash} from './presets.js?v=0.13.0';
+import {equalize,PATTERNS} from './equalize.js?v=0.13.0';   // 0.10.0：画面上の粒の数と速さをパターン間でそろえる
 const $=id=>document.getElementById(id);
 const stage=$('experimentStage');
 let run=null,renderer=null,phase='idle',phaseAt=0,lastDraw=0,lastSample=0,valid=false,reason='',deviationSince=null,trial=null,index=0,trialCount=0,starting=false;
@@ -182,7 +182,7 @@ function startPresetTrial(spec,now){
  const practice=inPractice(),id=practice?`practice_${run.pIndex+1}`:++trialCount;
  trial={id,label:spec.label,repeat:spec.repeat??null,mode,motion,layout:P.layout,shape:mode==='wheel'?shape:'n/a',density:null,count:cfg.count,clearing:P.clearing,R:mode==='wheel'?P.R:mode==='drum'?0:'inf',hub:mode==='wheel'?hub:'n/a',dir,block:spec.block??null,order:spec.order??null,trigger:spec.trigger??null,
   presetRole:spec.preset,presetName:R.name,presetSource:R.source,presetHash:presetHash(P),cfgHash:presetHash(cfg),speedAbs:scale*speedBase,speedFrac:scale*speedBase/P.max[mode],practice,
-  trialIndex:practice?null:id,pattern:spec.pattern??null,equalized:eq?{count:eq.count,speed:eq.speed,targetDots:eq.target.dots,targetSpeedDegS:eq.target.speedDegS}:null,passageId:run.passageNow??null,feltPressed:false,jitter:P.jitter.axis==='none'?null:{...P.jitter},motionParams:{...P.motionParams},
+  trialIndex:practice?null:id,pattern:spec.pattern??null,equalized:eq?{count:eq.count,speed:eq.speed,targetDots:eq.target.dots,targetSpeedDegS:eq.target.speedDegS}:null,passageId:run.passageNow??null,stimSec:practice&&run.v1?V1_PRACTICE_STIM_SECONDS:run.config.stimSeconds,feltPressed:false,jitter:P.jitter.axis==='none'?null:{...P.jitter},motionParams:{...P.motionParams},
   style:spec.style??null,amount:spec.amount??null,dirLevel:spec.dirLevel??null,dirLevelLabel:spec.dirLevel?DIR_LEVELS[spec.dirLevel]:null,onsetSec:spec.style==='onset'?(spec.onsetSec??(spec.preset?run.presets[spec.preset]?.preset?.onsetSec:null)??run.config.onsetSec):null,   // 0.9.2：V1 はプリセットの加速の時間（調整ページで変える）isStatic:!!spec.isStatic,
   m:{n:0,dots:0,cov:0,deg:0,degN:0,flow:0,sn:0,sdots:0,scov:0,sdeg:0,sdegN:0},
   elapsed:0,rate:0,reversed:false,startRequestedAt:now,firstDrawAt:null,pauseAt:null,pausedMs:0};
@@ -409,8 +409,8 @@ function toReady(now){
  if(run.v20&&spec?.passageId)setPassage(spec.passageId);   // 0.10.0：文章は準備の 3 秒の始めに切り替える
  phaseTo('ready',now);
 }
-// 0.10.0：読書の文章（文章集 R-20261213）
-function setPassage(id){if(!run?.passages||run.passageNow===id)return;run.passageNow=id;$('passage').textContent=run.passages.texts[id]??'';log('passage_shown',{passageId:id,passagesId:run.passages.id});}
+// 0.10.0：読書の文章（文章集 R-20261213）。0.13.0：本番は 2 本をつなげる（passageId = tXX+tYY、間に空行 1 つ。文章集 R-20261216）
+function setPassage(id){if(!run?.passages||run.passageNow===id)return;run.passageNow=id;$('passage').textContent=String(id).split('+').map(k=>run.passages.texts[k]??'').join('\n\n');log('passage_shown',{passageId:id,passagesId:run.passages.id});}
 function q20Steps(q){return [...(q.presence==='pressed'?[]:['presence']),...(q.presence==='none'?[]:['direction','strength']),'interference'];}
 function showQ20(){
  const q=run.q,Q=QUESTIONS_V20,k=q.cur,steps=q20Steps(q),i=steps.indexOf(k),def=Q[k];
@@ -515,6 +515,8 @@ async function begin(){
  const state=lab.state();if(!state.running||!Number.isFinite(state.baseline?.head)){ $('experimentMessage').textContent='カメラ・IMUを開始して、頭部角度の基準を取得してください。';return;}
  let c;try{c=settings();}catch(e){$('experimentMessage').textContent=e.message;return;}
  if(!state.latest||quality(state.latest,c)){$('experimentMessage').textContent='顔とIMUを確認し、設定した角度範囲内に入ってから開始してください。';return;}
+ if(!(await lab.saveGuard()))return;   // 0.13.0：前の回が未保存なら止める
+ if(run||starting)return;
  starting=true;$('enterExperiment').disabled=true;
  try{
   // 0.10.0：V1 v20 の文章集（記録を始める前に読み込む）
@@ -527,16 +529,16 @@ async function begin(){
   const presets=scripted?usedPresets(c):null;
   const plan0=(c.runMode==='random'?plan(c,rng):c.runMode==='v1'?planV1(c,rng):[]).map(x=>scripted?{...x,preset:'main'}:x);
   // 0.10.0：試行の文章は t01〜t32 から seed で選んで並べる（同じ記録で同じ文章を使わない）
-  if(v20){const ids=shuffle(Object.keys(passages.texts).filter(k=>/^t\d+$/.test(k)).sort(),seeded(seed^0x2545f491));if(ids.length<plan0.length)throw Error('文章集の文章が足りません。');plan0.forEach((x,i)=>{x.passageId=ids[i];});}
+  if(v20){const ids=shuffle(Object.keys(passages.texts).filter(k=>/^t\d+$/.test(k)).sort(),seeded(seed^0x2545f491));if(ids.length<2*plan0.length)throw Error('文章集の文章が足りません。');plan0.forEach((x,i)=>{x.passageId=`${ids[2*i]}+${ids[2*i+1]}`;});}   // 0.13.0：提示 30 秒のため 1 試行に 2 本（t01〜t42、重複なし）
   run={config:c,seed,seedRule:'FNV-1a(subjectId|runLabel)。0.12.0 から回の欄をなくしたので runLabel は空（＝被験者IDだけで決まる。中断して始め直しても同じ順番）',plan:plan0,v1:c.runMode==='v1',v20,passages,passageNow:null,eq:null,breakAfter:v20?10:BREAK_AFTER,sicknessFinal:{},blocks:c.runMode==='v2'?blocksV2(c):[],latin:c.runMode==='v2'?latinOf(c):null,
    presets,stage:'ready',seq:scripted?introSeq(c):[],seqIdx:-1,practicePlan:(v20?PRACTICE_PLAN_V20:c.runMode==='v1'&&c.v1Set==='v28'?PRACTICE_PLAN_V28:PRACTICE_PLAN).map(x=>({...x})),v28:c.runMode==='v1'&&['v28','v20'].includes(c.v1Set),preparedKey:null,readySpec:null,q:null,brk:null,breakDone:false,answers:[],sickness:{},task:{},taskSummary:[],post:null,postAnswers:null,drawStat:{n:0,sumMs:0,over25:0,over50:0,maxMs:0},pIndex:0,demoT:0,demoRate:0,
    practiceLog:{instructionIds:scripted?[...new Set(introSeq(c).filter(x=>x.startsWith('pages:')).map(x=>x.slice(6)))]:[],texts:scripted?Object.fromEntries(introSeq(c).filter(x=>x.startsWith('pages:')).map(x=>[x.slice(6),INSTRUCTIONS[x.slice(6)]])):{},demoSeconds:DEMO_SECONDS,attempts:[]},blockIdx:-1,blockKind:null,blockStart:0,first:true,startedAt:performance.now(),
    v2Metric:c.runMode!=='v2'?null:c.v2Metric==='cva'&&state.baseline?.est?'cva':'head',v2Rule:c.runMode!=='v2'?null:{requested:c.v2Metric,fallback:c.v2Metric==='cva'&&!state.baseline?.est?'推定の基準を作れなかったので、頭の傾きで判定':null,onDeg:-c.cvaOn,offDeg:-c.cvaOff,holdSeconds:c.holdSeconds,cva0Deg:state.session?.meta.estimate?.cva0Deg??null,headThresholdDeg:c.threshold}};
   lab.state().session.meta.online=window.__vectionOnline?JSON.parse(JSON.stringify(window.__vectionOnline)):null;
-  lab.state().session.meta.experiment={...run,passages:passages?{id:passages.id,file:passages.file}:null,questionsV20:v20?QUESTIONS_V20:null,guides:v20?GUIDES:null,presetHashes:presets?Object.fromEntries(Object.entries(presets).map(([k,R])=>[k,presetHash(R.preset)])):null,version:'0.12.0',v2Design:c.runMode==='v2'?{v1Participated:c.v2Intro==='v2only'?'yes':'no',device:'handheld',metric:'②k (cvaHand = cva0 − k × Δh)',task:'arithmetic',preset:{name:presets.v2.name,source:presets.v2.source,mode:presets.v2.preset.mode,dir:presets.v2.preset.dir,dirLevel:dirFor('fall',presets.v2.preset.mode,presets.v2.preset.hub)===presets.v2.preset.dir?'fall':'rise',amount:presets.v2.preset.amount,style:presets.v2.preset.style,onsetSec:presets.v2.preset.onsetSec},blocks:{vection:'preset as is',static:'same dots, speed 0',none:'no dots'},style:{appear:'no dots outside a presentation; dots appear when the posture rule fires (static block: stationary dots)',onset:'stationary dots shown throughout the block; when the posture rule fires the vection block ramps 0 -> speed over onsetSec, the static block stays still'},questions:'no per-trial questions; post: noticed dots (yes/no/unsure) + sickness 0-10'}:null,v1Design:v20?{set:'v20',trials:20,factors:{pattern:{wheelT:'wheel, camera on the top of the tire (hub = down), tube',wheelB:'wheel, camera on the bottom (hub = up), tube',drum:'drum',stream:'stream'},dirLevel:DIR_LEVELS,amount:{low:'screenDots.low',high:'screenDots.high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},
+  lab.state().session.meta.experiment={...run,passages:passages?{id:passages.id,file:passages.file}:null,questionsV20:v20?QUESTIONS_V20:null,guides:v20?GUIDES:null,presetHashes:presets?Object.fromEntries(Object.entries(presets).map(([k,R])=>[k,presetHash(R.preset)])):null,version:'0.13.0',v2Design:c.runMode==='v2'?{v1Participated:c.v2Intro==='v2only'?'yes':'no',device:'handheld',metric:'②k (cvaHand = cva0 − k × Δh)',task:'arithmetic',preset:{name:presets.v2.name,source:presets.v2.source,mode:presets.v2.preset.mode,dir:presets.v2.preset.dir,dirLevel:dirFor('fall',presets.v2.preset.mode,presets.v2.preset.hub)===presets.v2.preset.dir?'fall':'rise',amount:presets.v2.preset.amount,style:presets.v2.preset.style,onsetSec:presets.v2.preset.onsetSec},blocks:{vection:'preset as is',static:'same dots, speed 0',none:'no dots'},style:{appear:'no dots outside a presentation; dots appear when the posture rule fires (static block: stationary dots)',onset:'stationary dots shown throughout the block; when the posture rule fires the vection block ramps 0 -> speed over onsetSec, the static block stays still'},questions:'no per-trial questions; post: noticed dots (yes/no/unsure) + sickness 0-10'}:null,v1Design:v20?{set:'v20',trials:20,factors:{pattern:{wheelT:'wheel, camera on the top of the tire (hub = down), tube',wheelB:'wheel, camera on the bottom (hub = up), tube',drum:'drum',stream:'stream'},dirLevel:DIR_LEVELS,amount:{low:'screenDots.low',high:'screenDots.high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},
   cells:{wheelT:'2 dir x 2 style x 2 amount = 8',drumStream:'2 patterns x 2 dir x 2 style, amount high = 8',wheelB:'2 dir, appear, high = 2',statics:'2: high + appear, low + onset (wheelT dots, speed 0)'},
   order:'seeded shuffle; no adjacent statics; no pattern 3 times in a row (wheelT and wheelB are different patterns; statics count as wheelT)',equalize:'per pattern x amount, count and speed are scaled so that dots on screen and mean screen speed are within 10% of screenDots / screenSpeedDegS (meta.experiment.equalize)',
-  passages:'one passage per trial (t01-t32, seeded, no repeats), switched at the start of the 3 s ready; pre1 for the still reading; pr1/pr2 for practice',gate:'V1 does not stop trials by pitch; stimSeconds always presented; stimulus_end has faceLostPct and pitch min/max/median',
+  passages:'two passages per main trial joined by one blank line (t01-t42, seeded, no repeats; passageId = "tXX+tYY"), switched at the start of the 3 s ready; pre1 for the still reading; pr1/pr2 for practice (one each) (0.13.0; before: one passage per trial, t01-t32)',passagesId:passages?.id??null,practiceStimSeconds:V1_PRACTICE_STIM_SECONDS,gate:'V1 does not stop trials by pitch; stimSeconds always presented; stimulus_end has faceLostPct and pitch min/max/median',
   stimSeconds:c.stimSeconds,onsetSec:c.onsetSec,questions:QUESTIONS_V20,guides:GUIDES,instructions:c.practice==='1'?'I-20261214':null,break:{afterTrial:10,seconds:BREAK_SECONDS,question:SICK_Q,callAt:SICK_CALL,final:'sickness asked again before the end nod'}}
   :c.runMode==='v1'&&c.v1Set==='v28'?{set:'v28',factors:{pattern:['drum','wheel','stream'],dirLevel:DIR_LEVELS,amount:{low:'counts[pattern].low',high:'counts[pattern].high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},statics:'4 x wheel tube, speed 0: appear/onset x low/high',order:'seeded shuffle; no adjacent statics; no pattern 3 times in a row (statics count as wheel)',wheelShape:'tube (fixed)',stimSeconds:c.stimSeconds,onsetSec:c.onsetSec,questions:QUESTIONS,break:{afterTrial:BREAK_AFTER,seconds:BREAK_SECONDS,question:SICK_Q,callAt:SICK_CALL}}:null,scriptDesign:'V1 v28 (0.7.0): see v1Design. Before V1 (practice = 1) and before V2 when v2Intro = full: instructions I-20261209 (3 pages, Next/Back) -> demo 20 s (demo preset, no text) -> 2 practice trials (demo preset moving, then static; practice = true, trialId practice_1/2) -> check question; V2 adds page I-20261209-V2. All of this happens before the start nod. Stimuli of V1/V2/practice come from presets (meta.experiment.presets): V1 overrides only shape/motion/direction/hub (static = speed 0) on the main preset. V1: seeded shuffle of 20 trials (12 shape x motion forward, 3 backward const, 1 wheel hub-down, 4 static) or, with v1Set = short, 12 trials (3 shapes x const/accel forward, 3 backward const, 3 static), no adjacent statics. V2: 3 posture-triggered blocks (vection/static/none) in Latin-square order (meta.experiment.latin). seed = FNV-1a(subjectId|runLabel); from 0.12.0 runLabel is always empty, so seed = FNV-1a(subjectId|) and a restarted V1 gets the same order',syncDesign:'start/end nod on headDelta (drop>=10deg, back to 0.5 of peak, time = peak); wall_ms = clock.dateNowMs + (t - clock.perfNowMs)',feedbackScale:{felt:'tap 感じた when self-motion is felt, tap again (消えた) when it disappears; absent = not felt',feltDirection:'forward/backward self-motion, optional',sensation:'0 weak, 100 strongest self-motion feeling, null = not rated; unsigned intensity only'},stimulusModel:'static random 3D dots, camera orbits rotation axis offset R: drum R=0, wheel finite R, stream R=inf',postResponseTiming:'retrospective per-trial directions and perceived body movement after experiment',adaptiveStopRule:'V2 with v2Metric = cva: start when cvaDelta (cvaEstSmooth - cva0) <= -cvaOn for holdSeconds, stop when cvaDelta > -cvaOff; v2Metric = head (and the old adaptive mode): valid headDelta returns within the configured threshold; no fixed stimulus duration',presentationTiming:'requestAnimationFrame software times, not measured photon onset',randomization:'LCG seed, shuffled 7-condition blocks',postureMetric:'head inclination relative to baseline, not anatomical CVA'};
   document.body.classList.add('in-experiment');stage.classList.toggle('layout2',v20);stage.hidden=false;stage.classList.toggle('no-intensity',run.v28);
@@ -552,7 +554,8 @@ async function begin(){
  }catch(e){if(run)finish('start_error');else if(lab.state().recording)lab.endRecord('experiment_start_error');$('experimentMessage').textContent=e.message;stage.hidden=true;document.body.classList.remove('in-experiment');}
  finally{starting=false;}
 }
-const PASSAGES_URL='passages_R-20261213.json?v=0.12.0';
+const PASSAGES_URL='passages_R-20261216.json?v=0.13.0';   // 0.13.0：R-20261216（t33〜t42 を足した）
+const V1_PRACTICE_STIM_SECONDS=15;   // 0.13.0：V1 の練習の提示は 15 秒のまま（本番は提示時間の欄、既定 30 秒）
 const PHASE_LABEL={guide:'',final_sick:'質問',post:'質問',question:'質問',break:'休憩',intro:'説明',demo:'見本',check:'確認',ready:'準備・静止',nod_start:'うなずきの合図を待っています',nod_end:'終了：うなずきの合図を待っています',pre:'文章を読み続けてください',watch:'文章を読み続けてください',stim:'文章を読み続けてください',rest:'休憩',blockgap:'休憩'};
 function draw(now){
  if(!run)return;
@@ -575,7 +578,7 @@ function draw(now){
  else if(closed&&run.blockIdx>=0&&['watch','stim','rest'].includes(phase)&&now-run.blockStart>=run.config.blockSeconds*1000){if(phase==='stim')finishTrial('block_end',now);if(endBlock(now))return;}
  else if(phase==='pre'&&(valid||run.v1)&&now-phaseAt>=run.config.preSeconds*1000){if(run.v20)showGuide('main_start',now);else startRun(now);}
  else if(phase==='guide'&&run.guide&&now-phaseAt>=GUIDES[run.guide].seconds*1000)endGuide(now);
- else if(phase==='stim'&&planned_&&now-phaseAt>=run.config.stimSeconds*1000)finishTrial('duration',now);
+ else if(phase==='stim'&&planned_&&now-phaseAt>=(trial?.stimSec??run.config.stimSeconds)*1000)finishTrial('duration',now);
  else if(phase==='question'&&run.q&&!run.v20&&((run.q.doneAt!==null&&now-run.q.doneAt>=2000)||now-phaseAt>=15000)){endQuestions(now);if(!run)return;}   // 0.10.0：v20 は時間制限なし（「次へ」で進む）
  else if(phase==='break')updateBreak(now);
  else if(phase==='blockgap'&&now-phaseAt>=10000)startBlock(run.blockIdx+1,now);
@@ -620,7 +623,7 @@ function bands(now,row){
  const N=run.plan.length,P=run.practicePlan.length;let txt='',w=null;
  if(phase==='pre'){const left=Math.max(0,Math.ceil(run.config.preSeconds-(now-phaseAt)/1000));txt=`あと ${left} 秒で開始`;w=(now-phaseAt)/10/Math.max(1,run.config.preSeconds);}
  else if(phase==='ready'&&run.readySpec)txt=inPractice()?`練習（${curIdx()+1}／${P}）`:`次は ${index+1}／${N} 試行目`;
- else if(phase==='stim'&&trial){txt=inPractice()?`練習（${curIdx()+1}／${P}）`:`${trial.trialIndex}／${N}`;w=(now-phaseAt)/10/Math.max(1,run.config.stimSeconds);}
+ else if(phase==='stim'&&trial){txt=inPractice()?`練習（${curIdx()+1}／${P}）`:`${trial.trialIndex}／${N}`;w=(now-phaseAt)/10/Math.max(1,trial.stimSec??run.config.stimSeconds);}
  else if(phase==='question')txt=inPractice()?`練習（${curIdx()}／${P}）`:`${index}／${N}　質問`;
  else txt=PHASE_LABEL[phase]??'';
  $('bandTop').classList.toggle('practice',run.stage==='practice');   // 0.10.2：練習中は上端の帯を黄色に

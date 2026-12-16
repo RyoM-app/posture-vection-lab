@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.12.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.12.0';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.13.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.13.0';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.12.0';
+const APP_VERSION='vection-0.13.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -443,6 +443,7 @@ function beginSession(){
   state.session={meta:{id,subject,clock,version:APP_VERSION,createdAt:new Date().toISOString(),exports:{},timeOrigin:performance.timeOrigin,start:clock.perfNowMs,browser:navigator.userAgent,mediapipeVersion:MP_VERSION,model:MODEL,settings:state.cameraSettings,inference:state.mode,config:config(),baseline:{...state.baseline},setup:state.baseline?.setup??null,distanceCalibration:state.calibration?{...state.calibration}:null,estimate:estimateMeta(),
     units:{time:'milliseconds relative to performance.timeOrigin',wall_ms:'Unix epoch ms = clock.dateNowMs + (t - clock.perfNowMs); same formula as CVA camera',videoTime:'seconds in video timeline; not hardware exposure timestamp',angles:'degrees',distance:'cm',iris:'source image px',acceleration:'m/s^2',rotationRate:'deg/s'},
     limitations:['unvalidated prototype','portrait front camera only','orientation matched by latest receive time, not hardware synchronization','provisional CVA model is not an observed anatomical CVA','iris distance does not separate phone motion from head motion'],qualityRules:{orientationMaxAgeMs:250,yawMaxDeg:25,pitchMaxDeg:40,rollMaxDeg:25,irisMinPx:5,minEyeAspectRatio:.12,minLeftRightRatio:.65}},frames:[],motion:[],orientation:[],events:[]};
+  SAVE_GATE.mark(state.session.meta);   // 0.13.0：「保存できた」を押すまで未保存
   state.saved={frames:0,motion:0,orientation:0,events:0};state.chunk=1;
   state.recording=true;state.dirty=true;event('record_start');lockSettings(true);
   $('record').disabled=true;$('endRecord').disabled=false;
@@ -456,7 +457,7 @@ function endRecord(reason='user'){
   lockSettings(false);$('endRecord').disabled=true;$('exportCsv').disabled=false;$('exportJson').disabled=false;
   refreshSessionSelect();updateSaveStatus();
   checkpoint();updateRecording();
-  autoSaveSession(['exportJson','exportCsv','exportEvents']);   // 0.11.0：自動で保存
+  offerSave(state.session);   // 0.13.0：自動では保存しない。画面を覆う「記録を保存する」を押して JSON 1 つだけ保存する
 }
 $('endRecord').addEventListener('click',()=>endRecord());
 function updateRecording(){
@@ -486,7 +487,7 @@ function refreshSessionSelect(){
   for(const [id,s] of [...state.archives].reverse()){
     if(id===state.session?.meta.id)continue;
     const when=new Date(s.meta.createdAt).toLocaleString('ja-JP');
-    $('sessionSelect').add(new Option(`${when} / ${s.frames.length}件（退避済み）`,id));
+    $('sessionSelect').add(new Option(`${SAVE_GATE.isUnsaved(s.meta)?'【未保存】':''}${when} / ${s.frames.length}件（退避済み）`,id));
   }
   if([...$('sessionSelect').options].some(o=>o.value===previous))$('sessionSelect').value=previous;
   $('sessionSelect').disabled=state.recording||state.recordStarting||(!state.session&&!state.archives.size);
@@ -527,7 +528,10 @@ let recovery=null;
 readRecovery().then(chunks=>{if(chunks.length&&chunks[0].meta){recovery=chunks;$('recover').hidden=false;}}).catch(()=>{});
 db().then(d=>new Promise((resolve,reject)=>{
   const r=d.transaction('archives').objectStore('archives').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
-})).then(items=>{for(const item of items)if(!state.archives.has(item.id))state.archives.set(item.id,item.session);refreshSessionSelect();}).catch(()=>{});
+})).then(items=>{for(const item of items)if(!state.archives.has(item.id))state.archives.set(item.id,item.session);refreshSessionSelect();
+  // 0.13.0：開いたときに未保存の回があれば、最初に大きく知らせる（一覧から 1 回押せば JSON を保存できる）
+  const un=[...state.archives.values()].filter(x=>SAVE_GATE.isUnsaved(x.meta)&&x!==state.session);if(un.length)SAVE_GATE.notice(un.map(saveItem));
+}).catch(()=>{});
 function recoveredSession(){
   const result={meta:{...recovery[0].meta,recovered:true},frames:[],motion:[],orientation:[],events:[]};
   for(const c of recovery.slice(1))for(const k of ['frames','motion','orientation','events'])result[k].push(...(c[k]||[]));
@@ -543,14 +547,14 @@ function updateResponses(s,trials){
  const answeredAt=new Date().toISOString();s.meta.experiment.postResponses={answeredAt,trials};
  // Retrospective answers use the recorded session's time origin, including archives from another page visit.
  s.events.push({type:'post_experiment_response',t:Date.now()-s.meta.timeOrigin,answeredAt,trials,experimentPhase:'post',trialId:null});
- s.meta.exports={};if(s===state.session)state.dirty=true;updateSaveStatus();
+ s.meta.exports={};if(s.meta.saveConfirm)s.meta.saveConfirm.confirmedAt=null;if(s===state.session)state.dirty=true;updateSaveStatus();refreshSessionSelect();
  state.responseSaveTask=(state.responseSaveTask??Promise.resolve()).catch(()=>{}).then(async()=>{
   if(s===state.session){if(state.saveTask)await state.saveTask;await checkpoint();if(!state.storageOK)throw Error('回答の退避失敗');}
   if(s!==state.session||state.archives.has(s.meta.id))await archiveSession(s);
  });
  return state.responseSaveTask;
 }
-export const lab={updateResponses,state:()=>state,startRecording,endRecord,checkpoint,selectedSession,download,csvCell,wallMs,log:(type,detail={})=>{if(state.session){const t=performance.now();state.session.events.push({t,wall_ms:wallMs(t),type,...detail});}}};
+export const lab={saveGuard,updateResponses,state:()=>state,startRecording,endRecord,checkpoint,selectedSession,download,csvCell,wallMs,log:(type,detail={})=>{if(state.session){const t=performance.now();state.session.events.push({t,wall_ms:wallMs(t),type,...detail});}}};
 
 // 0.11.0：回が終わったら、押さなくても保管（端末の中）と JSON・CSV のダウンロードを始める。失敗したら画面いっぱいに知らせる
 function autoSaveSession(ids){
@@ -565,3 +569,18 @@ function autoSaveSession(ids){
 }
 $('unsavedSave').addEventListener('click',()=>{$('unsavedBig').hidden=true;$('sessionSelect').value='current';$('exportJson').click();setTimeout(()=>$('exportCsv').click(),900);});
 $('unsavedClose').addEventListener('click',()=>{$('unsavedBig').hidden=true;});
+
+// 0.13.0：回が終わったときの保存（save-gate.js）。JSON 1 つだけ（events も JSON に入っている）。押した操作の中で保存を始める
+function saveItem(s){
+  return {name:`${s.meta.id}.json`,label:`${s.meta.id}（${new Date(s.meta.createdAt).toLocaleString('ja-JP')}）`,
+    getText:()=>JSON.stringify(s),
+    onRequested:r=>{const c=SAVE_GATE.mark(s.meta);c.requestedAt=new Date().toISOString();c.method=r;if(r!=='cancelled'&&r!=='error')exportRequested(s,'json');else if(state.archives.has(s.meta.id))archiveSession(s).catch(()=>{});},
+    onConfirmed:()=>{SAVE_GATE.mark(s.meta).confirmedAt=new Date().toISOString();if(s===state.session){state.dirty=false;checkpoint();}archiveSession(s).catch(()=>{});refreshSessionSelect();status(`保存できたことを記録しました（${s.meta.id}）。`);}};
+}
+function offerSave(s){
+  if(!s)return;
+  archiveSession(s).catch(()=>{});
+  SAVE_GATE.offer(saveItem(s)).then(r=>{if(r==='later')status(`この回はまだ保存されていません（${s.meta.id}）。「全記録JSONを保存」か、次の回の前に出る画面から保存してください。`,true);});
+}
+// 次の回の前：前の回が未保存なら大きく止める。true なら進んでよい
+function saveGuard(){const last=state.session;return (last&&!state.recording&&SAVE_GATE.isUnsaved(last.meta))?SAVE_GATE.guard(saveItem(last)):Promise.resolve(true);}

@@ -146,7 +146,7 @@ label[hidden],.note[hidden]{display:none!important}
 #experimentStage.layout2 #taskArea{left:8%;right:8%;top:calc(var(--band) + env(safe-area-inset-top));bottom:calc(var(--band) + env(safe-area-inset-bottom));display:flex;padding:12px 0;border-radius:0}
 #experimentStage.layout2 #readingPanel,#experimentStage.layout2 #arithmeticPanel{margin:auto 0;width:100%}
 #experimentStage.layout2 #readingPanel h2{display:none}
-#experimentStage.layout2 #passage{white-space:normal;text-align:justify;text-justify:inter-character;line-height:1.85}
+#experimentStage.layout2 #passage{white-space:pre-line;text-align:justify;text-justify:inter-character;line-height:1.85}
 @media(min-width:800px){#experimentStage.layout2 #taskArea{left:22%;right:22%}}
 #experimentStage.layout2 .overlay,#experimentStage.layout2 #introPanel{top:calc(var(--band) + env(safe-area-inset-top));bottom:0;z-index:9;padding:16px 5% calc(16px + env(safe-area-inset-bottom))}
 #experimentStage.layout2 #nodBanner{z-index:12}

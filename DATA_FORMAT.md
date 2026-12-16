@@ -2,6 +2,12 @@
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
+## 0.13.0 で増えたもの・変わったもの（既存のキーは消していない）
+- `meta.saveConfirm`：`{ rule: 'SG-20261216', requestedAt, method, confirmedAt }`。`method` は `shared`（共有の画面）・`downloaded`・`cancelled`。`confirmedAt` は実験者が「保存できた」を押した時刻（保存したファイルの中では、押す前に書き出すので null のまま。端末の保管の中の記録に入る）。null の回は未保存として扱う
+- 回の終わりに自動で出すファイルはなくした。保存は JSON 1 つ（`<meta.id>.json`）だけ（events の CSV も自動では出さない。中身は JSON の `events` と同じ）
+- V1 v20：本番の提示時間の既定 30 秒（`meta.experiment.config.stimSeconds`・`v1Design.stimSeconds`）。練習は 15 秒（`v1Design.practiceStimSeconds`）。`stimulus_start` に `stimSec`（その試行の提示時間）
+- 文章集 `R-20261216`（`meta.experiment.passages.id`・`v1Design.passagesId`）。本番の `passageId` は 2 本を `+` でつないだ形（例 `t05+t17`）。練習・静止読書は今どおり 1 本（`pr1`・`pr2`・`pre1`）
+
 ## 0.12.0 で増えたもの・変わったもの（既存のキーは消していない）
 - `meta.subject.attempt`（同じ被験者・実験モードの何回目の試みか、この端末で）・`meta.subject.mode`（v1／v2 など）。`meta.subject.run` はいつも空
 - ファイル名（`meta.id`）：`被験者ID_実験モード_vection_開始時刻`
