@@ -20,7 +20,7 @@ export const MOTION_DEFAULTS = { accelStart: 0.2, accelSec: 6, reverseSec: 4, os
 export function motionFactor() { return 1; }   // 新しい版は等速だけ（動き出しの加速は実験側の ramp）
 export const REVERSE_AT = MOTION_DEFAULTS.reverseSec;
 
-const DEFAULTS = { mode: 'wheel', hub: 'down', R: 3, layout: 'random', density: 2, dmaxMm: 2.0, d0: 1.0, pxPerCm: 63, fov: 90, near: 0.4, far: 9, clearing: 0.8 };
+const DEFAULTS = { mode: 'wheel', hub: 'down', R: 2, layout: 'random', density: 2, dmaxMm: 2.0, d0: 1.0, pxPerCm: 63, fov: 90, near: 0.4, far: 9, clearing: 0.6 };   // 0.15.0：R 3 → 2、中央の空き 0.8 → 0.6
 const LV = 10, MAXN = 40000, MAXPTS = 120000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

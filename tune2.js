@@ -1,7 +1,7 @@
 // 調整ページ（刺激の版 S-20261216、0.14.0）。項目は依頼書 7. のとおり（パターン・向き・配置・量と各密度・ω・R・点の最大の直径・最大になる距離・中央の空き・far）
-import { StimulusRenderer } from './stimulus2.js?v=0.14.1';
-import { BASE_PRESET, normalize, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, screenMetrics, dirFor, ROLES } from './presets2.js?v=0.14.1';
-import { PAT2, measureTable } from './measure2.js?v=0.14.1';
+import { StimulusRenderer } from './stimulus2.js?v=0.15.0';
+import { BASE_PRESET, normalize, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, screenMetrics, dirFor, ROLES } from './presets2.js?v=0.15.0';
+import { PAT2, measureTable } from './measure2.js?v=0.15.0';
 
 const $ = id => document.getElementById(id);
 const SEED = 1;   // 調整ページの空間の種（実験では被験者 ID から決める）
@@ -19,7 +19,7 @@ function showNotes() {
   const sp = renderer.space;
   $('spaceNote').textContent = `空間：1 辺 B = ${(2 * P.far).toFixed(1)} m の立方体を周期でつなぐ。点 ${sp.count} 個、密度 ${sp.density.toFixed(3)} 個/m³${sp.spacing ? `、格子の間隔 ${sp.spacing.toFixed(3)} m` : ''}`;
 }
-const fields = { densHigh: ['densities', 'high'], densLow: ['densities', 'low'], omega: ['omega'], R: ['R'], dmaxMm: ['dmaxMm'], d0: ['d0'], clearing: ['clearing'], far: ['far'], onsetSec: ['onsetSec'] };
+const fields = { densHigh: ['densities', 'high'], densLow: ['densities', 'low'], omega: ['omega'], R: ['R'], dmaxMm: ['dmaxMm'], d0: ['d0'], clearing: ['clearing'], fov: ['fov'], far: ['far'], onsetSec: ['onsetSec'] };
 function toForm() {
   for (const [id, path] of Object.entries(fields)) $(id).value = path.length === 2 ? P[path[0]][path[1]] : P[path[0]];
   $('layout').value = P.layout; $('amount').value = P.amount; $('style').value = P.style;
@@ -63,9 +63,9 @@ $('measureAll').onclick = () => {
   $('measureNote').textContent = '計算しています…';
   setTimeout(() => {
     const mt = measureTable(P, { W: renderer.W, H: renderer.H }, SEED), f = (v, d) => v === null ? '—' : v.toFixed(d);
-    const head = '<tr><th>条件</th><th>密度</th><th>粒の数</th><th>被覆率 %</th><th>速さ °/s</th><th>直径 px</th></tr>';
-    $('cmpTable').innerHTML = head + mt.rows.map(r => `<tr><td>${r.label}</td><td>${f(r.density, 2)}</td><td>${f(r.dots, 0)}</td><td>${f(r.coveragePct, 2)}</td><td>${f(r.meanSpeedDegS, 2)}</td><td>${f(r.meanDiameterPx, 1)}</td></tr>`).join('');
-    $('measureNote').textContent = `画面 ${mt.size.W}×${mt.size.H} px、空間の種 ${SEED}、各条件 1 秒（60 フレーム、等速 ω）。計算 ${mt.computeMs} ms。実験では被験者 ID の種で同じ計算をして記録に入れます。`;
+    const head = '<tr><th>条件</th><th>画角 °</th><th>密度</th><th>粒の数</th><th>被覆率 %</th><th>速さ °/s</th><th>直径 px</th></tr>';
+    $('cmpTable').innerHTML = head + mt.rows.map(r => `<tr><td>${r.label}</td><td>${mt.fovDeg}</td><td>${f(r.density, 2)}</td><td>${f(r.dots, 0)}</td><td>${f(r.coveragePct, 2)}</td><td>${f(r.meanSpeedDegS, 2)}</td><td>${f(r.meanDiameterPx, 1)}</td></tr>`).join('');
+    $('measureNote').textContent = `画面 ${mt.size.W}×${mt.size.H} px、画角（縦）${mt.fovDeg}°、R ${mt.R} m、中央の空き ${mt.clearing}、空間の種 ${SEED}、各条件 1 秒（60 フレーム、等速 ω）。計算 ${mt.computeMs} ms。実験では被験者 ID の種で同じ計算をして記録に入れます。`;
   }, 30);
 };
 
@@ -84,7 +84,7 @@ $('presetImport').onchange = async e => { const f = e.target.files[0]; if (!f) r
 $('resetDefault').onclick = () => { P = normalize(BASE_PRESET); pattern = 'wheelT'; dirLevel = 'fall'; toForm(); rebuild(); };
 
 // ---- 文章（実験と同じ文章集の 2 本） ----
-fetch('passages_R-20261217.json?v=0.14.1').then(r => r.json()).then(d => { $('passage').textContent = [d.passages.t01, d.passages.t02].join('\n\n'); }).catch(() => {});
+fetch('passages_R-20261218.json?v=0.15.0').then(r => r.json()).then(d => { $('passage').textContent = [d.passages.t01, d.passages.t02].join('\n\n'); }).catch(() => {});
 
 renderer = new StimulusRenderer($('stimulus'), cfgNow(), SEED);
 toForm(); refreshPresets(); showNotes(); requestAnimationFrame(loop);

@@ -1,7 +1,7 @@
 // 刺激の版 S-20261216（0.14.0）：V1 v22s の 22 試行の条件と、画面上の量の測り方（実験と調整ページで同じものを使う）。
 // 画面上の量はそろえない。測って記録する（粒の数・被覆率・平均の速さ °/s・平均の直径）
-import { StimulusRenderer } from './stimulus2.js?v=0.14.1';
-import { renderCfg, screenMetrics, dirFor } from './presets2.js?v=0.14.1';
+import { StimulusRenderer } from './stimulus2.js?v=0.15.0';
+import { renderCfg, screenMetrics, dirFor } from './presets2.js?v=0.15.0';
 
 export const PAT2 = {
   wheelT: { label: 'ホイール上部', over: { mode: 'wheel', hub: 'down' } },
@@ -19,6 +19,13 @@ export function v22sCells() {
   add('wheelT', 'random', 'static_appear_high', 'rise', 'high', 'appear', true); add('wheelT', 'random', 'static_onset_low', 'rise', 'low', 'onset', true);
   return L;
 }
+// 0.15.0（2026-12-16 19:15）：V1 v26s。v22s にドラム・格子とストリーム・格子（fall／rise、多め、出現）の 4 試行を足した
+export function v26sCells() {
+  const L = v22sCells(), at = L.findIndex(c => c.isStatic);
+  const add = [];
+  for (const m of ['drum', 'stream']) for (const d of ['fall', 'rise']) add.push({ label: `${m}Grid_${d}_high_appear`, pattern: m, layout: 'grid', dirLevel: d, amount: 'high', style: 'appear', isStatic: false });
+  L.splice(at, 0, ...add); return L;
+}
 export function cellCfg(P, cell) { return renderCfg(P, { ...PAT2[cell.pattern].over, layout: cell.layout, amount: cell.amount }); }
 // 1 つの条件を seconds 秒ぶん（等速 ω、静止は 0）描かずに計算し、画面上の量の平均を返す
 export function measureCell(P, cell, size, seed, seconds = 1, fps = 60) {
@@ -34,9 +41,9 @@ export function measureCell(P, cell, size, seed, seconds = 1, fps = 60) {
   const r3 = v => Math.round(v * 1000) / 1000;
   return { dots: r3(dots / n), coveragePct: r3(cov / n), meanSpeedDegS: dn ? r3(deg / dn) : null, meanDiameterPx: rn ? r3(dia / rn) : null, space: r.space };
 }
-export function measureTable(P, size, seed, cells = v22sCells()) {
+export function measureTable(P, size, seed, cells = v26sCells()) {
   const t0 = performance.now();
   const rows = cells.map(c => { const m = measureCell(P, c, size, seed); const { space, ...rest } = m;
     return { label: c.label, pattern: c.pattern, layout: c.layout, dirLevel: c.dirLevel, amount: c.amount, style: c.style, isStatic: c.isStatic, density: space.density, ...rest }; });
-  return { size: { W: Math.round(size.W), H: Math.round(size.H) }, seed, measureSeconds: 1, fps: 60, rule: 'each condition drawn for 1 s at full omega (static: 0) without painting; mean over frames of screenMetrics', rows, computeMs: Math.round(performance.now() - t0) };
+  return { size: { W: Math.round(size.W), H: Math.round(size.H) }, fovDeg: P.fov, R: P.R, clearing: P.clearing, seed, measureSeconds: 1, fps: 60, rule: 'each condition drawn for 1 s at full omega (static: 0) without painting; mean over frames of screenMetrics', rows, computeMs: Math.round(performance.now() - t0) };
 }
