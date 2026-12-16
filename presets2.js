@@ -1,6 +1,6 @@
 // 刺激のプリセット（形式 S-20261216、0.14.0）。新しい刺激（stimulus2.js）用。旧の版（presets.js）とは別の場所に保存する。
 // 関数の名前と形は presets.js と同じにしてある（experiment.js が版で入れ替えて使う）。
-import { MODES, STIM_VERSION } from './stimulus2.js?v=0.15.0';
+import { MODES, STIM_VERSION } from './stimulus2.js?v=0.16.0';
 
 export const PRESET_FORMAT = 'S-20261216';
 export const STORE_KEY = 'posture-vection-lab.presets.S-20261216';
@@ -11,7 +11,8 @@ export const dotCap = () => null;
 export const BASE_PRESET = Object.freeze({
   format: PRESET_FORMAT, stimulusVersion: STIM_VERSION,
   mode: 'wheel', hub: 'down', dir: 1, R: 2,   // 0.15.0：3 → 2 m
-  omega: 22.5, speeds: { drum: 22.5, wheel: 22.5, stream: 22.5 }, max: { drum: 60, wheel: 60, stream: 60 },
+  omega: 15, speeds: { drum: 15, wheel: 15, stream: 15 },   // 0.16.0：22.5 → 15 °/s（P07 を受けて）
+  max: { drum: 60, wheel: 60, stream: 60 },
   motion: 'const', motionParams: { accelStart: 0.2, accelSec: 6, reverseSec: 4, oscPeriod: 4 },
   jitter: { axis: 'none', ampCm: 0, periodSec: 1 },
   layout: 'random', densities: { low: 0.5, high: 2 },   // 1 m³ あたりの点の数
@@ -37,7 +38,7 @@ export function normalize(p) {
   if (!MODES[q.mode]) q.mode = 'wheel';
   q.hub = q.hub === 'up' ? 'up' : 'down';
   q.dir = Number(q.dir) < 0 ? -1 : 1;
-  q.omega = num(q.omega, 22.5, 0, 120); q.speeds = { drum: q.omega, wheel: q.omega, stream: q.omega };
+  q.omega = num(q.omega, 15, 0, 120); q.speeds = { drum: q.omega, wheel: q.omega, stream: q.omega };
   q.R = num(q.R, 2, 0.2, 50);
   q.layout = q.layout === 'grid' ? 'grid' : 'random';
   q.densities = { low: num(q.densities?.low, 0.5, 0.01, 20), high: num(q.densities?.high, 2, 0.01, 20) };

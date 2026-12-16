@@ -2,8 +2,8 @@
 // 各パターン・各量について、見えないところで 1 秒ぶん描かずに計算し、画面上の粒の数と平均の速さ（°/s）が
 // プリセットの目標（screenDots.low／high、screenSpeedDegS）の ±10% に入るよう、置く粒の数（count）と速さを比例で直す（最大 3 回）。
 // 実験（experiment.js）と調整ページ（tune.js）で同じ計算を使う。
-import { StimulusRenderer } from './stimulus.js?v=0.15.0';
-import { renderCfg, screenMetrics, dotCap } from './presets.js?v=0.15.0';
+import { StimulusRenderer } from './stimulus.js?v=0.16.0';
+import { renderCfg, screenMetrics, dotCap } from './presets.js?v=0.16.0';
 
 export const EQ_VERSION = 'E-20261213';
 // V1 v20 のパターン。ホイール上部（hub = down）と下部（hub = up）は別のパターンとして扱う。ホイールは管の壁（tube）

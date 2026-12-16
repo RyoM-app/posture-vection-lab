@@ -189,3 +189,23 @@ label[hidden],.note[hidden]{display:none!important}
 .unsaved-big h2{font-size:26px;margin:0 0 12px}
 .unsaved-big p{font-size:16px;line-height:1.6}
 .unsaved-big button{display:block;width:100%;max-width:420px;margin:12px auto;min-height:64px;font-size:20px}
+/* 0.16.0：下端の帯は幅いっぱいの「感じた」ボタン（帯の高さは今までと同じ）。計測の状態はその上の細い行。押すと帯の色が 0.3 秒変わり「受け付けました」と出る */
+#experimentStage.layout2 #bandBottom{flex-direction:column;gap:4px;transition:background-color .08s}
+#experimentStage.layout2 #bandBottom.ack{background:#2d6cdf}
+#experimentStage.layout2 #statusBox{flex:0 0 auto;flex-direction:row;align-items:baseline;gap:8px;padding:0 10px;border-radius:8px}
+#experimentStage.layout2 #statusMain{font-size:12px}
+#experimentStage.layout2 #statusSub{font-size:11px}
+#experimentStage.layout2 #statusBox.ng{padding:3px 10px;flex-wrap:wrap}
+#experimentStage.layout2 #statusBox.ng #statusMain{font-size:clamp(13px,3.8vw,18px)}
+#experimentStage.layout2 #statusBox.ng #statusSub{font-size:clamp(11px,3vw,13px)}
+#experimentStage.layout2 #feltBig{flex:1 1 auto;width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;padding:2px 8px;touch-action:manipulation}
+#feltLabel{font-size:24px;font-weight:800;line-height:1.1}
+#feltHint{font-size:12px;font-weight:500;color:#ffffff8c;line-height:1.2}
+#feltAck{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;color:#fff;background:#0009;padding:2px 8px;border-radius:8px}
+#feltAck[hidden]{display:none}
+/* 0.16.0：刺激だけ試す（本番と同じ画面）。上端の帯に「前へ・もう一度・次へ・並び」を出す */
+#tryBar{display:flex;gap:6px;flex-wrap:nowrap}
+#tryBar[hidden]{display:none}
+#tryBar button{min-height:30px;font-size:12px;padding:2px 10px;background:#263547;color:#fff;border:1px solid #718096;border-radius:8px}
+#experimentStage.try #bandTop{flex-direction:column;gap:3px}
+#experimentStage.try #progText{font-size:13px;padding:0 70px 0 8px;text-align:center;line-height:1.3}

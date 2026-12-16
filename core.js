@@ -1,9 +1,9 @@
-import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.15.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
-import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.15.0';   // 推定の共通モジュール（posture-lab と同じファイル）
+import {rad,deg,median,sd,mean,faceRotation,headInclination,headInclinationFromUp,measureIris,upFromOrientation,upFromGravity,IRIS_POINTS} from './geometry.js?v=0.16.0';   // 0.5.0：posture-lab 0.6.0 と同じ geometry.js
+import {createEstimator,makeBaseline,ipdPx as estIpdPx,ESTIMATE_DEFAULTS} from './estimate.js?v=0.16.0';   // 推定の共通モジュール（posture-lab と同じファイル）
 
 const $=id=>document.getElementById(id), video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
 const MP_VERSION='1.0.1';
-const APP_VERSION='vection-0.15.0';
+const APP_VERSION='vection-0.16.0';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const n=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
@@ -530,7 +530,7 @@ db().then(d=>new Promise((resolve,reject)=>{
   const r=d.transaction('archives').objectStore('archives').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
 })).then(items=>{for(const item of items)if(!state.archives.has(item.id))state.archives.set(item.id,item.session);refreshSessionSelect();
   // 0.13.0：開いたときに未保存の回があれば、最初に大きく知らせる（一覧から 1 回押せば JSON を保存できる）
-  const un=[...state.archives.values()].filter(x=>SAVE_GATE.isUnsaved(x.meta)&&x!==state.session);if(un.length)SAVE_GATE.notice(un.map(saveItem));
+  const un=[...state.archives.values()].filter(x=>SAVE_GATE.isUnsaved(x.meta)&&x!==state.session);if(un.length&&!/[?&]try=/.test(location.search))SAVE_GATE.notice(un.map(saveItem));   // 0.16.0：調整ページから「本番と同じ画面で見る」で開いたときは出さない
 }).catch(()=>{});
 function recoveredSession(){
   const result={meta:{...recovery[0].meta,recovered:true},frames:[],motion:[],orientation:[],events:[]};

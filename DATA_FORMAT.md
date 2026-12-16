@@ -13,6 +13,11 @@
   - `stimulus_end.screen.meanDiameterPxMean`：平均の直径（px）
   - 新の版の `speedAbs` は ω（°/s）。ストリームも ω で持ち、v = ω × R で進む
   - `meta.experiment.equalize` は出さない（そろえない）
+- 0.16.0：新の版の V1 は `v1Design.set = 'v20e'`（20 試行、全部 style = appear）。`v1Design.cellList`（条件の一覧と表示名）、`stimSeconds`（20）・`omegaDegS`・`streamSpeedMS`・`break`（`every` 7、`afterTrials` [7, 14]、`offerEndAt` 5、`callAt` 7）・`feltButton`・`instructions`（I-20261216）。追加のラベル：`wheelGrid_{dir}_low_appear`・`wheel_{dir}_{amount}_appear`・`staticGrid_appear_high`
+  - 休憩ごとの気分の悪さ：`meta.experiment.sicknessBreaks`（`afterTrial`・`value`・`decision`）。`break_start.afterTrial`・`breakNo`。`meta.experiment.sickness` は最後の休憩の値
+  - 文章は 1 試行 1 本（`passageId` = `tXX`）
+  - 練習のやり直し：イベント `practice_felt_redo`、`practiceLog.feltRedo`（0〜2）、試行 ID `practice_1_redo1`・`practice_1_redo2`、`guide_shown.guide = 'felt_coach'`
+  - `meta.experiment.breakEvery`・`breaksAt`・`sickOffer`・`feltCoach`
 - 0.15.0：新の版の V1 は `v1Design.set = 'v26s'`（26 試行）。足したラベル：`drumGrid_{fall|rise}_high_appear`・`streamGrid_{fall|rise}_high_appear`（`stimulus_start.layout = 'grid'`）。休憩は `v1Design.break.afterTrial = 13`。文章集は R-20261218（t01〜t52）
 - 画角：`meta.experiment.fovDeg`（新の版）、`v1Design.fovDeg`・`camera.fovDeg`・`screenTable.fovDeg`（縦の画角、°）。`v1Design.cameraR`・`v1Design.clearing`・`v1Design.defaults` も追加
 - 準備の秒数：`meta.experiment.readySeconds`（新の版の V1 は 5、ほかは 3）、`v1Design.readySeconds`・`v1Design.ready`。`stimulus_start.stim2.readySec`
