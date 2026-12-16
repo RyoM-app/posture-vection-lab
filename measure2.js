@@ -1,0 +1,42 @@
+// 刺激の版 S-20261216（0.14.0）：V1 v22s の 22 試行の条件と、画面上の量の測り方（実験と調整ページで同じものを使う）。
+// 画面上の量はそろえない。測って記録する（粒の数・被覆率・平均の速さ °/s・平均の直径）
+import { StimulusRenderer } from './stimulus2.js?v=0.14.0';
+import { renderCfg, screenMetrics, dirFor } from './presets2.js?v=0.14.0';
+
+export const PAT2 = {
+  wheelT: { label: 'ホイール上部', over: { mode: 'wheel', hub: 'down' } },
+  wheelB: { label: 'ホイール下部', over: { mode: 'wheel', hub: 'up' } },
+  drum:   { label: 'ドラム',       over: { mode: 'drum', hub: 'down' } },
+  stream: { label: 'ストリーム',   over: { mode: 'stream', hub: 'down' } },
+};
+// 22 試行（依頼書の表 4.）。静止は #1 の空間（ホイール上部・ランダム）で ω = 0
+export function v22sCells() {
+  const L = [], add = (pattern, layout, label, dirLevel, amount, style, isStatic = false) => L.push({ label, pattern, layout, dirLevel, amount, style, isStatic });
+  for (const d of ['fall', 'rise']) for (const st of ['appear', 'onset']) for (const a of ['low', 'high']) add('wheelT', 'random', `wheel_${d}_${a}_${st}`, d, a, st);
+  for (const d of ['fall', 'rise']) add('wheelT', 'grid', `wheelGrid_${d}_high_appear`, d, 'high', 'appear');
+  for (const d of ['fall', 'rise']) add('wheelB', 'random', `wheelB_${d}_high_appear`, d, 'high', 'appear');
+  for (const m of ['drum', 'stream']) for (const d of ['fall', 'rise']) for (const st of ['appear', 'onset']) add(m, 'random', `${m}_${d}_high_${st}`, d, 'high', st);
+  add('wheelT', 'random', 'static_appear_high', 'rise', 'high', 'appear', true); add('wheelT', 'random', 'static_onset_low', 'rise', 'low', 'onset', true);
+  return L;
+}
+export function cellCfg(P, cell) { return renderCfg(P, { ...PAT2[cell.pattern].over, layout: cell.layout, amount: cell.amount }); }
+// 1 つの条件を seconds 秒ぶん（等速 ω、静止は 0）描かずに計算し、画面上の量の平均を返す
+export function measureCell(P, cell, size, seed, seconds = 1, fps = 60) {
+  const r = new StimulusRenderer(document.createElement('canvas'), cellCfg(P, cell), seed, size);
+  const rate = cell.isStatic ? 0 : dirFor(cell.dirLevel) * P.omega;
+  let n = 0, dots = 0, cov = 0, deg = 0, dn = 0, dia = 0, rn = 0;
+  for (let k = 0; k <= seconds * fps; k++) {
+    r.draw(1 / fps, rate, false); if (!k) continue;
+    const sm = screenMetrics(r.stats, P); n++; dots += sm.dots; cov += sm.coveragePct;
+    if (sm.meanSpeedDegS !== null) { deg += sm.meanSpeedDegS; dn++; }
+    if (sm.meanDiameterPx !== null) { dia += sm.meanDiameterPx; rn++; }
+  }
+  const r3 = v => Math.round(v * 1000) / 1000;
+  return { dots: r3(dots / n), coveragePct: r3(cov / n), meanSpeedDegS: dn ? r3(deg / dn) : null, meanDiameterPx: rn ? r3(dia / rn) : null, space: r.space };
+}
+export function measureTable(P, size, seed, cells = v22sCells()) {
+  const t0 = performance.now();
+  const rows = cells.map(c => { const m = measureCell(P, c, size, seed); const { space, ...rest } = m;
+    return { label: c.label, pattern: c.pattern, layout: c.layout, dirLevel: c.dirLevel, amount: c.amount, style: c.style, isStatic: c.isStatic, density: space.density, ...rest }; });
+  return { size: { W: Math.round(size.W), H: Math.round(size.H) }, seed, measureSeconds: 1, fps: 60, rule: 'each condition drawn for 1 s at full omega (static: 0) without painting; mean over frames of screenMetrics', rows, computeMs: Math.round(performance.now() - t0) };
+}

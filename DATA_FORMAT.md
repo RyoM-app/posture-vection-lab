@@ -1,6 +1,20 @@
-# posture-vection-lab 0.11.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
+# posture-vection-lab 0.14.0 記録形式（同期・自動提示・推定CVA・練習・プリセット・V1 28 試行）
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
+
+## 0.14.0 で増えたもの・変わったもの（既存のキーは消していない）
+- `meta.experiment.stimulusVersion`：`S-20261216`（新の刺激）か `0.13.0`（旧の刺激）。`meta.experiment.version` は `0.14.0`。`config.stimVersion`：`new`／`old`
+- 新の版だけ：
+  - `meta.experiment.v1Design.set`：`v22s`（22 試行）。`cells`・`order`・`break.afterTrial`（11）・`passagesId`（R-20261217）・`practice`・`demo`
+  - `meta.experiment.space`：種、B、周期のつなぎ方、配置、密度（多め・少なめ）、格子の間隔
+  - `meta.experiment.camera`：ω、R、ストリームの速さ v、far、near、画角、Dmax（mm・px）、d0、中央の空き、向きの符号、パターンごとのカメラの動き
+  - `meta.experiment.screenTable`：22 条件の画面上の量（粒の数・被覆率・平均の速さ °/s・平均の直径 px、1 秒・60 フレーム、等速 ω）。イベント `screen_table` にも同じもの
+  - `stimulus_start.stim2`：パターン、R、向き（dirLevel・dirSign）、配置、量、密度、ω（°/s）、ストリームの速さ v（m/s）、提示のしかた、空間の点の数・密度・格子の間隔
+  - `stimulus_end.screen.meanDiameterPxMean`：平均の直径（px）
+  - 新の版の `speedAbs` は ω（°/s）。ストリームも ω で持ち、v = ω × R で進む
+  - `meta.experiment.equalize` は出さない（そろえない）
+- 新の版のラベル：`wheel_<向き>_<量>_<提示>`、`wheelGrid_<向き>_high_appear`、`wheelB_<向き>_high_appear`、`drum_…`、`stream_…`、`static_appear_high`、`static_onset_low`
+- 文章集 `R-20261217`（新の版）。旧の版は `R-20261216` のまま
 
 ## 0.13.0 で増えたもの・変わったもの（既存のキーは消していない）
 - `meta.saveConfirm`：`{ rule: 'SG-20261216', requestedAt, method, confirmedAt }`。`method` は `shared`（共有の画面）・`downloaded`・`cancelled`。`confirmedAt` は実験者が「保存できた」を押した時刻（保存したファイルの中では、押す前に書き出すので null のまま。端末の保管の中の記録に入る）。null の回は未保存として扱う

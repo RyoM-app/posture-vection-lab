@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10151d">
+  <title>姿勢・ベクションラボ — 刺激の調整</title>
+  <link rel="stylesheet" href="tune.css?v=0.14.0">
+</head>
+<body>
+<section id="stage" aria-label="刺激">
+  <div id="textArea"><div id="passage"></div></div>
+  <canvas id="stimulus"></canvas>
+  <header id="bar">
+    <button id="playBtn" class="on">停止</button>
+    <button id="restartBtn">最初から</button>
+    <span id="clock">0.0 秒</span>
+    <span class="ab"><button id="slotA" aria-pressed="true">A</button><button id="slotB" aria-pressed="false">B</button></span>
+    <button id="fsBtn">全画面</button>
+    <button id="panelBtn" aria-pressed="true">設定</button>
+  </header>
+  <button id="feltBtn" aria-pressed="false">感じた</button>
+  <span id="info"></span>
+</section>
+
+<aside id="panel" aria-label="刺激の設定">
+  <p class="head">旧の刺激の調整（0.13.0 の版。実験の設定で「刺激の版：旧」を選んだときに使う） <small>0.14.0 ・ カメラ・記録なし ・ <a href="index.html">実験の画面へ</a></small></p>
+  <p class="note">変えた値はすぐに反映されます。<b id="slotName">A</b> を編集中。A／B で 2 つの設定を切り替えて見比べられます。</p>
+
+  <fieldset><legend>形と向き</legend>
+    <label>形<select id="mode"><option value="drum">ドラム（筒の内壁、その場で回転）</option><option value="wheel">ホイール（タイヤの内側）</option><option value="stream">ストリーム（放射状）</option></select></label>
+    <label>向き<select id="dir"><option value="1">前進</option><option value="-1">後退</option></select></label>
+    <p class="note" id="dirMeaning"></p>
+    <label data-for="drum">筒の半径（m）<input id="drumRadius" type="number" min="0.3" max="20" step="0.1"></label>
+    <label data-for="drum">筒の長さ（m）<input id="drumLength" type="number" min="0.5" max="100" step="0.5"></label>
+    <label data-for="wheel">カメラの位置（ホイール）<select id="hub"><option value="up">下部（軸はカメラの上）</option><option value="down">上部（軸はカメラの下）</option></select></label>
+    <label data-for="wheel">回転軸のずれ R（m）<input id="R" type="number" min="0.5" max="20" step="0.5"></label>
+  </fieldset>
+
+  <fieldset><legend>速さ <small>（形ごとに保存）</small></legend>
+    <label>速さ（<span class="unit"></span>）<input id="speedAbs" type="number" min="0" step="0.5"></label>
+    <label>最大に対する割合 <output id="speedPctV"></output><input id="speedPct" type="range" min="0" max="100" step="1"></label>
+    <label>最大速度（100%、<span class="unit"></span>）<input id="speedMax" type="number" min="0.1" step="0.5"></label>
+    <p class="note" id="speedAll"></p>
+  </fieldset>
+
+  <fieldset><legend>動き方</legend>
+    <label>動き方<select id="motion"><option value="const">等速</option><option value="accel">加速</option><option value="reverse">急反転</option><option value="osc">往復</option></select></label>
+    <label data-motion="accel">加速：始めの速さ（%）<input id="accelStart" type="number" min="0" max="100" step="5"></label>
+    <label data-motion="accel">加速：最大になるまで（秒）<input id="accelSec" type="number" min="0.5" max="60" step="0.5"></label>
+    <label data-motion="reverse">急反転：反転するまで（秒）<input id="reverseSec" type="number" min="0.5" max="60" step="0.5"></label>
+    <label data-motion="osc">往復：周期（秒）<input id="oscPeriod" type="number" min="0.5" max="30" step="0.5"></label>
+    <label>揺れ（視点の小さな揺れを重ねる）<select id="jitterAxis"><option value="none">なし</option><option value="vertical">上下</option><option value="horizontal">左右</option></select></label>
+    <label data-jitter>揺れの振幅（cm）<input id="jitterAmp" type="number" min="0" max="50" step="0.5"></label>
+    <label data-jitter>揺れの周期（秒）<input id="jitterPeriod" type="number" min="0.1" max="10" step="0.1"></label>
+  </fieldset>
+
+  <fieldset><legend>ドット <small>（数はパターンごと・少なめ／多めで保存）</small></legend>
+    <label>量（V2 用のプリセットではこの量で提示）<select id="amount"><option value="high">多め</option><option value="low">少なめ</option></select></label>
+    <label>数の目安<select id="density"><option value="">（直接入力）</option><option value="500">疎（500）</option><option value="1400">中（1400）</option><option value="3500">密（3500）</option></select></label>
+    <label>見える範囲のドット数（<span id="countWhich"></span>）<input id="count" type="number" min="50" max="12000" step="50"></label>
+    <label>直径（画面 px）<input id="dotSize" type="number" min="0.5" max="12" step="0.5"></label>
+    <label>配置<select id="layout"><option value="random">ランダム</option><option value="grid">格子</option></select></label>
+    <label data-for="wheel">ホイールの面<select id="shape"><option value="cloud">空間</option><option value="tube">管の壁</option></select></label>
+  </fieldset>
+
+  <fieldset><legend>奥行き</legend>
+    <label>近い距離（m）<input id="near" type="number" min="0.05" max="5" step="0.05"></label>
+    <label>遠い距離（m）<input id="far" type="number" min="1" max="60" step="0.5"></label>
+    <label>遠いほど薄く <output id="depthFadeV"></output><input id="depthFade" type="range" min="0" max="1" step="0.05"></label>
+    <label>遠いほど小さく <output id="depthSizeV"></output><input id="depthSize" type="range" min="0" max="1" step="0.05"></label>
+  </fieldset>
+
+  <fieldset><legend>見え方</legend>
+    <label>描画用の垂直画角（度）<input id="fov" type="number" min="30" max="140" step="1"></label>
+    <label>中央の空き（0＝全画面） <output id="clearingV"></output><input id="clearing" type="range" min="0" max="1" step="0.05"></label>
+    <label>文字との重ね方<select id="blend"><option value="difference">差分ブレンド（重なった文字を反転）</option><option value="normal">そのまま重ねる</option></select></label>
+    <label>背景の文章<select id="textShow"><option value="1">あり</option><option value="0">なし</option></select></label>
+    <label>文章の大きさ（px）<input id="textSize" type="number" min="10" max="40" step="1"></label>
+  </fieldset>
+
+  <fieldset><legend>画面の量 <small>（3 パターンの比較）</small></legend>
+    <p class="note">再生中の値は画面の下にも出ます。被覆率 ＝ 描いた粒の面積の合計 ÷ 画面の面積。平均の速さ ＝ 画面に写っている粒の画面上の速さの平均。流量 ＝ 被覆率（%）× 平均の速さ（°/s）。</p>
+    <label>画面 1 cm あたりの px<input id="pxPerCm" type="number" min="10" max="200" step="0.5"></label>
+    <div id="ruler"><span></span><small>この線が 5 cm になるように合わせる</small></div>
+    <label>視距離（cm）<input id="viewDistCm" type="number" min="10" max="100" step="1"></label>
+    <div class="row"><button id="cmpRun" class="primary">3 パターンを測る</button></div>
+    <div id="cmpWrap"><table id="cmpTable"></table></div>
+    <p class="note" id="cmpNote"></p>
+  </fieldset>
+
+  <fieldset><legend>V1：画面上の粒の数と速さをそろえる <small>（0.10.0、v20）</small></legend>
+    <p class="note">実験の開始前に、各パターン・各量の「置く粒の数」と「速さ」を自動で決めて、画面上の粒の数と平均の速さを下の目標の ±10% にそろえます。ここでは実験の画面（上下の帯のあいだ）と同じ大きさで同じ計算をして、結果を表に出します。目安：少 ＝ 文章が楽に読める量、多 ＝ 読むのが少しつらい量（4〜8 倍離す）。</p>
+    <label>画面上の粒の数の目標：少<input id="eqLow" type="number" min="5" max="5000" step="5"></label>
+    <label>画面上の粒の数の目標：多<input id="eqHigh" type="number" min="5" max="5000" step="5"></label>
+    <label>画面上の平均の速さの目標（°/s）<input id="eqSpeed" type="number" min="0.1" max="60" step="0.1"></label>
+    <label>粒の半径の上限（px）<input id="eqDotMax" type="number" min="0.5" max="20" step="0.25"></label>
+    <label>ドラムの粒の半径の上限（px・空欄＝全体と同じ）<input id="eqDotMaxDrum" type="number" min="0.5" max="20" step="0.25"></label>
+    <div class="row"><button id="eqRun" class="primary">そろえた値を計算する</button></div>
+    <div id="eqWrap"><table id="eqTable"></table></div>
+    <p class="note" id="eqNote"></p>
+  </fieldset>
+
+  <fieldset><legend>再生</legend>
+    <label>提示のしかた（V2 用のプリセットではこの値で提示）<select id="style"><option value="appear">出現（最初から決めた速さ）</option><option value="onset">動き出し（0 から加速）</option></select></label>
+    <label>動き出しの加速の時間（秒・本番の基準は V1 の、V2 用は V2 の加速に使う）<input id="onsetSec" type="number" min="0.5" max="10" step="0.5" value="2.5"></label>
+    <label>自動で最初から（秒、0 = しない）<input id="loopSec" type="number" min="0" max="300" step="1" value="0"></label>
+    <div class="row"><button id="copyAB">いまの設定をもう一方にコピー</button><button id="resetDefault">既定値に戻す</button></div>
+  </fieldset>
+
+  <fieldset><legend>プリセット（端末内に保存）</legend>
+    <div class="row"><input id="presetName" placeholder="名前（例：wheel22）" maxlength="40"><button id="presetSave" class="primary">いまの設定を保存</button></div>
+    <div class="row"><select id="presetList" aria-label="保存したプリセット"></select><button id="presetLoad">読み込む</button><button id="presetDelete">削除</button></div>
+    <label>本番の基準（V1 の各条件・V2 のベクション）<select id="roleMain"></select></label>
+    <label>見本（説明の見本・練習）<select id="roleDemo"></select></label>
+    <label>V2 用（パターン・向き・量・提示のしかたをこのプリセットで固定）<select id="roleV2"></select></label>
+    <div class="row"><button id="presetExport">JSON で書き出す</button><label class="file">JSON を読み込む<input id="presetImport" type="file" accept="application/json,.json"></label></div>
+    <p class="note" id="presetMsg"></p>
+  </fieldset>
+
+  <fieldset><legend>「感じた」の記録 <small>（このページの中だけ）</small></legend>
+    <div class="row"><button id="feltCsv">CSV で書き出す</button><button id="feltClear">消す</button></div>
+    <ol id="feltLog" reversed></ol>
+  </fieldset>
+</aside>
+<script type="module" src="tune.js?v=0.14.0"></script>
+</body>
+</html>
