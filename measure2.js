@@ -1,7 +1,7 @@
 // 刺激の版 S-20261216（0.14.0）：V1 v22s の 22 試行の条件と、画面上の量の測り方（実験と調整ページで同じものを使う）。
 // 画面上の量はそろえない。測って記録する（粒の数・被覆率・平均の速さ °/s・平均の直径）
-import { StimulusRenderer } from './stimulus2.js?v=0.16.0';
-import { renderCfg, screenMetrics, dirFor } from './presets2.js?v=0.16.0';
+import { StimulusRenderer } from './stimulus2.js?v=0.16.1';
+import { renderCfg, screenMetrics, dirFor } from './presets2.js?v=0.16.1';
 
 export const PAT2 = {
   wheelT: { label: 'ホイール上部', over: { mode: 'wheel', hub: 'down' } },

@@ -13,6 +13,7 @@
   - `stimulus_end.screen.meanDiameterPxMean`：平均の直径（px）
   - 新の版の `speedAbs` は ω（°/s）。ストリームも ω で持ち、v = ω × R で進む
   - `meta.experiment.equalize` は出さない（そろえない）
+- 0.16.1：説明の文の ID は I-20261217（`practiceLog.instructionIds`・`v1Design.instructions`。文は `practiceLog.texts` に原文のまま）
 - 0.16.0：新の版の V1 は `v1Design.set = 'v20e'`（20 試行、全部 style = appear）。`v1Design.cellList`（条件の一覧と表示名）、`stimSeconds`（20）・`omegaDegS`・`streamSpeedMS`・`break`（`every` 7、`afterTrials` [7, 14]、`offerEndAt` 5、`callAt` 7）・`feltButton`・`instructions`（I-20261216）。追加のラベル：`wheelGrid_{dir}_low_appear`・`wheel_{dir}_{amount}_appear`・`staticGrid_appear_high`
   - 休憩ごとの気分の悪さ：`meta.experiment.sicknessBreaks`（`afterTrial`・`value`・`decision`）。`break_start.afterTrial`・`breakNo`。`meta.experiment.sickness` は最後の休憩の値
   - 文章は 1 試行 1 本（`passageId` = `tXX`）

@@ -1,12 +1,12 @@
-import {lab} from './core.js?v=0.16.0';
-import './setup.js?v=0.16.0';   // 0.9.0：V1 用のスタンドの設置補助
-import * as ST_OLD from './stimulus.js?v=0.16.0';
-import * as PR_OLD from './presets.js?v=0.16.0';
-import {equalize,PATTERNS} from './equalize.js?v=0.16.0';   // 0.10.0：画面上の粒の数と速さをパターン間でそろえる（旧の版だけ）
+import {lab} from './core.js?v=0.16.1';
+import './setup.js?v=0.16.1';   // 0.9.0：V1 用のスタンドの設置補助
+import * as ST_OLD from './stimulus.js?v=0.16.1';
+import * as PR_OLD from './presets.js?v=0.16.1';
+import {equalize,PATTERNS} from './equalize.js?v=0.16.1';   // 0.10.0：画面上の粒の数と速さをパターン間でそろえる（旧の版だけ）
 // 0.14.0：刺激の版。新（S-20261216：1 つの点の空間でカメラの動きだけを変える）／旧（0.13.0 のまま）。実験の設定の「刺激の版」で選ぶ
-import * as ST_NEW from './stimulus2.js?v=0.16.0';
-import * as PR_NEW from './presets2.js?v=0.16.0';
-import {v22sCells,v26sCells,v20eCells,cellText,measureTable,PAT2} from './measure2.js?v=0.16.0';
+import * as ST_NEW from './stimulus2.js?v=0.16.1';
+import * as PR_NEW from './presets2.js?v=0.16.1';
+import {v22sCells,v26sCells,v20eCells,cellText,measureTable,PAT2} from './measure2.js?v=0.16.1';
 let StimulusRenderer,MODES,motionFactor,REVERSE_AT,loadStore,resolveRole,resolveName,renderCfg,ROLES,dirFor,DIR_LEVELS,screenMetrics,dotCap,presetHash,stimVer='new';
 function useStim(v){stimVer=v==='old'?'old':'new';const S=stimVer==='old'?ST_OLD:ST_NEW,P=stimVer==='old'?PR_OLD:PR_NEW;
  ({StimulusRenderer,MODES,motionFactor,REVERSE_AT}=S);({loadStore,resolveRole,resolveName,renderCfg,ROLES,dirFor,DIR_LEVELS,screenMetrics,dotCap,presetHash}=P);}
@@ -336,6 +336,14 @@ const INSTRUCTIONS={
   ['点が消えたあと、質問が 1 つずつ出ます。当てはまるものを押すと、次の質問に進みます。時間の制限はありません。','感じ方には個人差があり、まったく感じないこともあります。感じなければ押さなくて大丈夫です。正解はありません。'],
   ['途中で 2 回休憩があり、そのときに気分の悪さを聞きます。','画面の下の帯に、計測の状態が出ます。赤くなったら、顔がカメラに映るように座り直してください。','気分が悪くなったら、すぐに右上の『中止』を押してください。'],
  ],
+ // 0.16.1：I-20261216 の 5 ページ目の順番を直した（計測の状態 → 休憩 → 気分が悪くなったら）。ほかのページは同じ
+ 'I-20261217':[
+  ['これから、画面に点がたくさん流れる映像を見てもらいます。','止まっている電車に乗っているとき、隣の電車が動き出すと、自分の電車が動いたように感じることがあります。'],
+  ['このように、実際には動いていないのに、自分が動いているように感じることがあります。','自分の体が動いている、進んでいる、回っている、と感じたら、その時点ですぐに、画面の下の『感じた』のボタンを押してください。押すと、ボタンの色が変わって「受け付けました」と出ます。'],
+  ['点が出ている間も出ていない間も、画面の中央の文章を読み続けてください。読み終わったら、最初から読み直してください。','点が動かない回もあります。そのときも同じように読んで、同じように答えてください。'],
+  ['点が消えたあと、質問が 1 つずつ出ます。当てはまるものを押すと、次の質問に進みます。時間の制限はありません。','感じ方には個人差があり、まったく感じないこともあります。感じなければ押さなくて大丈夫です。正解はありません。'],
+  ['画面の下の帯に、計測の状態が出ます。赤くなったら、顔がカメラに映るように座り直してください。','途中で 2 回休憩があり、そのときに気分の悪さを聞きます。','気分が悪くなったら、すぐに右上の『中止』を押してください。'],
+ ],
  'I-20261209-V2':[
   ['今度は、文章を読み続けてください。','途中で画面に点が出ることがあります。気にせず読み続けてください。','自分が動いているように感じたら、さっきと同じように押してください。'],
  ],
@@ -350,7 +358,7 @@ const PRACTICE_PLAN_V28=[{label:'practice_moving',overrides:{},preset:'demo',sty
 const PRACTICE_PLAN_V20=PRACTICE_PLAN_V28.map((x,i)=>({...x,passageId:`pr${i+1}`}));
 function introSeq(c){
  const full=['pages:I-20261209','demo','practice','check'];
- if(c.runMode==='v1')return c.practice==='1'?(c.v1Set==='v20'?[c.stimVersion==='old'?'pages:I-20261214':'pages:I-20261216','demo','guide:practice_start','practice','guide:practice_end','check']:full):[];
+ if(c.runMode==='v1')return c.practice==='1'?(c.v1Set==='v20'?[c.stimVersion==='old'?'pages:I-20261214':'pages:I-20261217','demo','guide:practice_start','practice','guide:practice_end','check']:full):[];
  if(c.runMode==='v2')return c.v2Intro==='full'?[...full,'pages:I-20261209-V2']:['pages:I-20261209-V2'];
  return [];
 }
@@ -585,7 +593,7 @@ async function begin(){
    practiceLog:{instructionIds:scripted?[...new Set(introSeq(c).filter(x=>x.startsWith('pages:')).map(x=>x.slice(6)))]:[],texts:scripted?Object.fromEntries(introSeq(c).filter(x=>x.startsWith('pages:')).map(x=>[x.slice(6),INSTRUCTIONS[x.slice(6)]])):{},demoSeconds:DEMO_SECONDS,attempts:[],feltRedo:0},blockIdx:-1,blockKind:null,blockStart:0,first:true,startedAt:performance.now(),
    v2Metric:c.runMode!=='v2'?null:c.v2Metric==='cva'&&state.baseline?.est?'cva':'head',v2Rule:c.runMode!=='v2'?null:{requested:c.v2Metric,fallback:c.v2Metric==='cva'&&!state.baseline?.est?'推定の基準を作れなかったので、頭の傾きで判定':null,onDeg:-c.cvaOn,offDeg:-c.cvaOff,holdSeconds:c.holdSeconds,cva0Deg:state.session?.meta.estimate?.cva0Deg??null,headThresholdDeg:c.threshold}};
   lab.state().session.meta.online=window.__vectionOnline?JSON.parse(JSON.stringify(window.__vectionOnline)):null;
-  lab.state().session.meta.experiment={...run,passages:passages?{id:passages.id,file:passages.file}:null,questionsV20:v20?QUESTIONS_V20:null,guides:v20?GUIDES:null,presetHashes:presets?Object.fromEntries(Object.entries(presets).map(([k,R])=>[k,presetHash(R.preset)])):null,version:'0.16.0',fovDeg:neo&&presets?presets.main.preset.fov:null,readySeconds:neo&&c.runMode==='v1'?READY_SEC_NEW:3,stimulusVersion:neo?'S-20261216':'0.13.0',stimulusVersionNote:neo?'new stimulus: one periodic dot space, only the camera motion differs (stimulus2.js, presets2.js)':'old stimulus of 0.13.0 (stimulus.js, presets.js, equalize.js; git tag v0.13.0)',v2Design:c.runMode==='v2'?{v1Participated:c.v2Intro==='v2only'?'yes':'no',device:'handheld',metric:'②k (cvaHand = cva0 − k × Δh)',task:'arithmetic',preset:{name:presets.v2.name,source:presets.v2.source,mode:presets.v2.preset.mode,dir:presets.v2.preset.dir,dirLevel:dirFor('fall',presets.v2.preset.mode,presets.v2.preset.hub)===presets.v2.preset.dir?'fall':'rise',amount:presets.v2.preset.amount,style:presets.v2.preset.style,onsetSec:presets.v2.preset.onsetSec},blocks:{vection:'preset as is',static:'same dots, speed 0',none:'no dots'},style:{appear:'no dots outside a presentation; dots appear when the posture rule fires (static block: stationary dots)',onset:'stationary dots shown throughout the block; when the posture rule fires the vection block ramps 0 -> speed over onsetSec, the static block stays still'},questions:'no per-trial questions; post: noticed dots (yes/no/unsure) + sickness 0-10'}:null,v1Design:v20?{set:'v20',trials:20,factors:{pattern:{wheelT:'wheel, camera on the top of the tire (hub = down), tube',wheelB:'wheel, camera on the bottom (hub = up), tube',drum:'drum',stream:'stream'},dirLevel:DIR_LEVELS,amount:{low:'screenDots.low',high:'screenDots.high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},
+  lab.state().session.meta.experiment={...run,passages:passages?{id:passages.id,file:passages.file}:null,questionsV20:v20?QUESTIONS_V20:null,guides:v20?GUIDES:null,presetHashes:presets?Object.fromEntries(Object.entries(presets).map(([k,R])=>[k,presetHash(R.preset)])):null,version:'0.16.1',fovDeg:neo&&presets?presets.main.preset.fov:null,readySeconds:neo&&c.runMode==='v1'?READY_SEC_NEW:3,stimulusVersion:neo?'S-20261216':'0.13.0',stimulusVersionNote:neo?'new stimulus: one periodic dot space, only the camera motion differs (stimulus2.js, presets2.js)':'old stimulus of 0.13.0 (stimulus.js, presets.js, equalize.js; git tag v0.13.0)',v2Design:c.runMode==='v2'?{v1Participated:c.v2Intro==='v2only'?'yes':'no',device:'handheld',metric:'②k (cvaHand = cva0 − k × Δh)',task:'arithmetic',preset:{name:presets.v2.name,source:presets.v2.source,mode:presets.v2.preset.mode,dir:presets.v2.preset.dir,dirLevel:dirFor('fall',presets.v2.preset.mode,presets.v2.preset.hub)===presets.v2.preset.dir?'fall':'rise',amount:presets.v2.preset.amount,style:presets.v2.preset.style,onsetSec:presets.v2.preset.onsetSec},blocks:{vection:'preset as is',static:'same dots, speed 0',none:'no dots'},style:{appear:'no dots outside a presentation; dots appear when the posture rule fires (static block: stationary dots)',onset:'stationary dots shown throughout the block; when the posture rule fires the vection block ramps 0 -> speed over onsetSec, the static block stays still'},questions:'no per-trial questions; post: noticed dots (yes/no/unsure) + sickness 0-10'}:null,v1Design:v20?{set:'v20',trials:20,factors:{pattern:{wheelT:'wheel, camera on the top of the tire (hub = down), tube',wheelB:'wheel, camera on the bottom (hub = up), tube',drum:'drum',stream:'stream'},dirLevel:DIR_LEVELS,amount:{low:'screenDots.low',high:'screenDots.high'},style:{appear:'no dots during the 3 s ready; moving dots appear at full speed at onset',onset:'static dots during the 3 s ready; speed ramps 0 -> full over onsetSec, then constant'}},
   cells:{wheelT:'2 dir x 2 style x 2 amount = 8',drumStream:'2 patterns x 2 dir x 2 style, amount high = 8',wheelB:'2 dir, appear, high = 2',statics:'2: high + appear, low + onset (wheelT dots, speed 0)'},
   order:'seeded shuffle; no adjacent statics; no pattern 3 times in a row (wheelT and wheelB are different patterns; statics count as wheelT)',equalize:'per pattern x amount, count and speed are scaled so that dots on screen and mean screen speed are within 10% of screenDots / screenSpeedDegS (meta.experiment.equalize)',
   passages:'two passages per main trial joined by one blank line (t01-t42, seeded, no repeats; passageId = "tXX+tYY"), switched at the start of the 3 s ready; pre1 for the still reading; pr1/pr2 for practice (one each) (0.13.0; before: one passage per trial, t01-t32)',passagesId:passages?.id??null,practiceStimSeconds:V1_PRACTICE_STIM_SECONDS,gate:'V1 does not stop trials by pitch; stimSeconds always presented; stimulus_end has faceLostPct and pitch min/max/median',
@@ -615,7 +623,7 @@ async function begin(){
     break:{every:BREAK_EVERY_NEW,afterTrials:Array.from({length:Math.floor((plan0.length-1)/BREAK_EVERY_NEW)},(_,k)=>(k+1)*BREAK_EVERY_NEW),seconds:BREAK_SECONDS,question:SICK_Q,offerEndAt:SICK_OFFER,offerEndText:'ここで終わりにしても大丈夫です。続けるか、終えるかを選んでください。',callAt:SICK_CALL,final:'sickness asked again before the end nod (call at 7)',record:'meta.experiment.sicknessBreaks (one per break), break_start.afterTrial'},
     fovDeg:P.fov,cameraR:P.R,clearing:P.clearing,
     feltButton:'full-width button in the bottom band with the hint "動いている感じがしたら押す"; on press the band turns blue for 0.3 s and "受け付けました" is shown; "消えた" (second press) is optional and not stressed',
-    practice:'stream forward (high, appear, 15 s) + static (high, appear); if the moving practice trial had no felt press, the guide felt_coach is shown and that trial is repeated (max 2 times; practiceLog.feltRedo)',demo:'stream forward',instructions:c.practice==='1'?'I-20261216':null,
+    practice:'stream forward (high, appear, 15 s) + static (high, appear); if the moving practice trial had no felt press, the guide felt_coach is shown and that trial is repeated (max 2 times; practiceLog.feltRedo)',demo:'stream forward',instructions:c.practice==='1'?'I-20261217':null,
     readySeconds:READY_SEC_NEW,ready:'no dots for 5 s (all trials appear; practice too)',
     readyBaseline:`per trial head baseline = median of valid frames in the last ${READY_SEC_NEW-READY_BASE_SKIP_SEC} s of the ${READY_SEC_NEW} s ready (first ${READY_BASE_SKIP_SEC} s skipped); stimulus_start.readyBaseline`,
     history:'0.14.0 v22s (22 trials, 30 s) -> 0.15.0 v26s (26 trials, 30 s) -> 0.16.0 v20e (20 trials, appear only, 20 s, omega 15, break every 7)'});
@@ -628,8 +636,8 @@ async function begin(){
  }catch(e){if(run)finish('start_error');else if(lab.state().recording)lab.endRecord('experiment_start_error');$('experimentMessage').textContent=e.message;stage.hidden=true;document.body.classList.remove('in-experiment');}
  finally{starting=false;}
 }
-const PASSAGES_URL_OLD='passages_R-20261216.json?v=0.16.0';   // 0.13.0：R-20261216（t33〜t42 を足した）。旧の版はこのまま
-const PASSAGES_URL_NEW='passages_R-20261218.json?v=0.16.0';   // 0.15.0：26 試行 × 2 本 = 52 本（t45〜t52 を足した、本人の確認待ち）
+const PASSAGES_URL_OLD='passages_R-20261216.json?v=0.16.1';   // 0.13.0：R-20261216（t33〜t42 を足した）。旧の版はこのまま
+const PASSAGES_URL_NEW='passages_R-20261218.json?v=0.16.1';   // 0.15.0：26 試行 × 2 本 = 52 本（t45〜t52 を足した、本人の確認待ち）
 // 0.14.0：新の版（22 試行 × 2 本 = 44 本）。R-20261216 に t43・t44 を足した（下書き、本人の確認待ち）
 const V1_PRACTICE_STIM_SECONDS=15;
 // 0.14.0（追加 16:50）：新の版の V1 の準備（出現は点なし、動き出しは止まった点）は 5 秒。試行ごとの頭の傾きの基準は、準備の終わりの 4 秒（始めの 1 秒を除く）の中央値
@@ -829,7 +837,7 @@ function drawTry(now){
 }
 function closeTry(){
  if(!tryS)return;const src=tryS.src;tryS=null;
- if(src==='tune'){location.href='tune.html?v=0.16.0';return;}
+ if(src==='tune'){location.href='tune.html?v=0.16.1';return;}
  renderer=null;stage.hidden=true;stage.classList.remove('layout2','try');$('tryBar').hidden=true;$('progBar').hidden=true;$('stopSmall').textContent='中止';$('statusMain').textContent='計測 OK';$('statusSub').textContent='';$('passage').style.fontSize='';document.body.classList.remove('in-experiment');zero();useStim($('stimVersion').value);
 }
 $('tryPrev').addEventListener('click',e=>{e.stopPropagation();if(tryS)tryGo(tryS.i-1);});
