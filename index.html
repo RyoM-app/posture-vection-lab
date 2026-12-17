@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102c36">
   <title>姿勢・ベクションラボ — 実験用プロトタイプ</title>
-  <link rel="stylesheet" href="styles.css?v=0.16.1">
-<link rel="stylesheet" href="experiment.css?v=0.16.1">
+  <link rel="stylesheet" href="styles.css?v=0.17.0">
+<link rel="stylesheet" href="experiment.css?v=0.17.0">
 </head>
 <body>
 <main>
-  <header><div><span class="eyebrow">POSTURE × VECTION · 0.16.1</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
+  <header><div><span class="eyebrow">POSTURE × VECTION · 0.17.0</span><h1>姿勢と自己運動感を調べる</h1></div><span class="badge">実験用・未検証</span></header>
   <p class="intro">前面カメラと端末の動きから、基準姿勢からの変化を記録します。縦持ち・着座で使用してください。</p>
   <section class="card setup">
     <h2>1 <span>カメラとセンサーを開始</span></h2>
@@ -124,7 +124,7 @@
 ある日、私は普段と違う道を歩いて駅へ向かった。小さな公園にはベンチがあり、近くの店からパンの香りがした。急いでいると見落としてしまう風景も、少しゆっくり歩くと目に入る。目的地までの時間はほとんど変わらなかったが、その日の道のりはいつもより長く記憶に残った。</textarea></label>
 </details>
 <p class="note">速さは物理的な描画速度の割合で、感じる強さとは別です（感じる強さは実験中に被験者が回答します）。ランダム比較は、選んだ要因の各水準と静止対照を順序をシャッフルして提示します。V2 は、推定CVAが基準より10°以上下がった状態が3秒続くと提示を始め、低下が5°より小さくなると終了します（しきい値は詳細設定）。推定CVAは、最初を50°と仮定した値で、実測ではありません。「頭の傾き」を選ぶか、推定の基準を作れなかったときは、基準＋m°をn秒超えると提示を始め、基準＋m°以内に戻ると終了します。</p>
-<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（本番と同じ画面・カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.16.1">刺激の調整ページ（プリセットを作る）</a></div>
+<div class="actions"><button id="enterExperiment" class="primary" disabled>文章・課題画面へ進む</button><button id="previewBtn">刺激だけ試す（本番と同じ画面・カメラ・記録なし）</button><a class="tune-link" href="tune.html?v=0.17.0">刺激の調整ページ（プリセットを作る）</a></div>
 <p id="experimentMessage" role="status">カメラ・IMUを開始し、頭部角度の基準を取得してください。</p>
 </section>  <section class="card">
     <h2>5 <span>実験記録の保存</span></h2>
@@ -208,7 +208,7 @@
 </aside>
 <footer class="stage-footer"><span id="trackingLabel">計測中</span><button id="emergencyStop">中止</button></footer>
 </section>
-<script src="save-gate.js?v=0.16.1"></script>
-<script type="module" src="experiment.js?v=0.16.1"></script>
+<script src="save-gate.js?v=0.17.0"></script>
+<script type="module" src="experiment.js?v=0.17.0"></script>
 </body>
 </html>

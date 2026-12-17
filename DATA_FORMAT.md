@@ -2,6 +2,13 @@
 
 0.4.0 で足したもの。ほかの項目（フレームの列、IMU、基準など）は 0.3.x から変わらない。
 
+## 0.17.0 で増えたもの・変わったもの（既存のキーは消していない）
+- 練習の 2 回目（動く練習で押さなかったとき、1 回だけ）：試行の `label` = `practice_moving_strong`（id は今までどおり `practice_1_redo1`）。`speedAbs`・`stim2.omegaDegS` = 22.5、`stimSec` = 15、`mode` = stream、`dir` = 1（前進）
+- 事象 `practice_felt_redo` に `strong`（下の practiceStrong と同じ）・`guide: 'felt_strong'`・`text`。2 回目も押さなかったら事象 `practice_no_press`
+- `meta.experiment.practiceLog`：`notPressed`（押さなかった練習の試行 id）・`strongNotPressed`・`version`（`PR-20261217`。0.16.x の練習は null）。`feltRedo` の最大は 1
+- `meta.experiment.v1Design`：`practiceVersion`・`practiceStrong`（`{ version, label, pattern, dir, amount, style, omegaDegS, stimSeconds, guide }`）・`endNod`（V1 の終わりの文）。`guides.felt_strong` に案内の文
+- 練習の作りが 0.16.0〜0.16.1（P08・P09 の途中まで：同じ刺激を最大 2 回）と 0.17.0 からで違う。`practiceLog.version` で区別する（練習は解析に使わない）
+
 ## 0.14.0 で増えたもの・変わったもの（既存のキーは消していない）
 - `meta.experiment.stimulusVersion`：`S-20261216`（新の刺激）か `0.13.0`（旧の刺激）。`meta.experiment.version` は `0.14.0`。`config.stimVersion`：`new`／`old`
 - 新の版だけ：

@@ -1,7 +1,7 @@
 // 調整ページ（刺激の版 S-20261216、0.14.0）。項目は依頼書 7. のとおり（パターン・向き・配置・量と各密度・ω・R・点の最大の直径・最大になる距離・中央の空き・far）
-import { StimulusRenderer } from './stimulus2.js?v=0.16.1';
-import { BASE_PRESET, normalize, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, screenMetrics, dirFor, ROLES } from './presets2.js?v=0.16.1';
-import { PAT2, measureTable } from './measure2.js?v=0.16.1';
+import { StimulusRenderer } from './stimulus2.js?v=0.17.0';
+import { BASE_PRESET, normalize, loadStore, savePreset, deletePreset, setRole, exportJSON, importJSON, renderCfg, screenMetrics, dirFor, ROLES } from './presets2.js?v=0.17.0';
+import { PAT2, measureTable } from './measure2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id);
 const SEED = 1;   // 調整ページの空間の種（実験では被験者 ID から決める）
@@ -84,12 +84,12 @@ $('presetImport').onchange = async e => { const f = e.target.files[0]; if (!f) r
 $('resetDefault').onclick = () => { P = normalize(BASE_PRESET); pattern = 'wheelT'; dirLevel = 'fall'; toForm(); rebuild(); };
 
 // ---- 文章（実験と同じ文章集の 2 本） ----
-fetch('passages_R-20261218.json?v=0.16.1').then(r => r.json()).then(d => { $('passage').textContent = d.passages.t01; }).catch(() => {});
+fetch('passages_R-20261218.json?v=0.17.0').then(r => r.json()).then(d => { $('passage').textContent = d.passages.t01; }).catch(() => {});
 
 // 0.16.0：「本番と同じ画面で見る」。いまの値と条件を sessionStorage に置き、実験の画面（index.html?try=tune）で再生する。戻ったら値を戻す
 const TUNE_DRAFT_KEY = 'posture-vection-lab.tuneDraft';
 function cellNow() { const st = pattern === 'static'; return { pattern: st ? 'wheelT' : pattern, layout: P.layout, amount: P.amount, dirLevel, style: P.style, isStatic: st }; }
-$('liveView').onclick = () => { fromForm(); sessionStorage.setItem(TUNE_DRAFT_KEY, JSON.stringify({ preset: P, cell: cellNow(), pattern, savedAt: Date.now() })); location.href = 'index.html?try=tune&v=0.16.1'; };
+$('liveView').onclick = () => { fromForm(); sessionStorage.setItem(TUNE_DRAFT_KEY, JSON.stringify({ preset: P, cell: cellNow(), pattern, savedAt: Date.now() })); location.href = 'index.html?try=tune&v=0.17.0'; };
 try { const d = JSON.parse(sessionStorage.getItem(TUNE_DRAFT_KEY) || 'null'); if (d?.preset) { P = normalize(d.preset); pattern = d.pattern ?? pattern; dirLevel = d.cell?.dirLevel ?? dirLevel; } } catch {}
 renderer = new StimulusRenderer($('stimulus'), cfgNow(), SEED);
 toForm(); refreshPresets(); showNotes(); requestAnimationFrame(loop);
