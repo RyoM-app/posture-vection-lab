@@ -3,6 +3,7 @@
 スマートフォンの前面カメラとIMUから頭部傾きの変化を記録し、オプティックフローを提示する研究用試作です。既存のposture-lab 0.1.1とvection-demoの描画を統合しました。
 
 - 実験の画面：`index.html`（https://ryom-app.github.io/posture-vection-lab/）
+- V2（オンライン実験、2026-12-20）：`v2/`。説明は [v2/README.md](v2/README.md)。V1 のファイルは変えていない
 - 刺激の調整ページ：`tune.html`（https://ryom-app.github.io/posture-vection-lab/tune.html）。プリセットは端末・ブラウザごとに保存されるので、別の端末へは JSON で移す。
 
 ## 0.14.0：刺激の作り直し「同じ点の空間で、カメラの動きだけを変える」（S-20261216、2026-12-16）
