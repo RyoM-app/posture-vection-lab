@@ -1,10 +1,10 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.2.0';
-import { relTrigger, absTrigger } from './trigger.js?v=0.2.0';
-import { TaskBank, checkQuestions, statsByType } from './tasks.js?v=0.2.0';
-import * as store from './store.js?v=0.2.0';
-import { FIGURE } from './figure.js?v=0.2.0';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.2.0';
+import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.3.0';
+import { relTrigger, absTrigger } from './trigger.js?v=0.3.0';
+import { TaskBank, checkQuestions, statsByType, filler } from './tasks.js?v=0.3.0';
+import * as store from './store.js?v=0.3.0';
+import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.3.0';
+import { Sensor, isPortrait, IMU } from './sensor.js?v=0.3.0';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -24,12 +24,12 @@ let cfg = dev ? loadDev() : sanitize(null);
 
 // ---------------------------------------------------------------- 記録
 const COLS = ['t', 'h', 'hSmooth', 'dh', 'pitch', 'yaw', 'roll', 'tiltFB', 'tiltLR', 'face', 'faceValid', 'imu', 'relOver', 'absOver', 'relOn', 'absOn', 'shown', 'moving', 'phase', 'block', 'irisPx', 'ipdPx', 'inferenceMs'];
-const PHASES = ['check', 'baseline', 'practice', 'task', 'questions', 'survey', 'other', 'waiting'];
+const PHASES = ['check', 'baseline', 'practice', 'task', 'questions', 'survey', 'other', 'waiting', 'filler'];
 const clock = { dateNowMs: Date.now(), perfNowMs: performance.now() };
-const rec = { frames: [], events: [], answers: [], reading: [], baselines: [], blocks: [], survey: null, started: false };
+const rec = { frames: [], events: [], answers: [], reading: [], baselines: [], blocks: [], away: [], survey: null, started: false };
 const S = { phase: 'other', block: -1, h0: null, buf: [], rel: null, abs: null, shown: 0, moving: 0, cond: null, latest: null, lostSince: null, ended: false, skip: null, taskOn: false, collect: null };
 const log = (type, d = {}) => { if (rec.started) rec.events.push({ t: r(performance.now(), 1), type, phase: S.phase, block: S.block, ...d }); };
-const phase = p => { S.phase = p; document.body.classList.toggle('in-task', ['task', 'practice', 'waiting'].includes(p)); log('phase'); };
+const phase = p => { S.phase = p; document.body.classList.toggle('in-task', ['task', 'practice', 'filler'].includes(p)); log('phase'); };
 window.__v2 = { rec, S, get cfg() { return cfg; } };   // 動作確認用（値を見るだけ）
 
 // ---------------------------------------------------------------- 画面
@@ -42,16 +42,23 @@ function ask(text, yes, no) { return new Promise(ok => { $('dialogText').textCon
 $('abort').onclick = async () => {
   if (S.ended || !$('dialog').hidden) return;
   log('abort_pressed'); S.paused = true; applyOutput();
-  const yes = await ask('実験を中止しますか？ ここまでの記録を送って終わります。', '中止する', '続ける');
+  const yes = await ask(`実験を中止しますか？ ここまでの記録を${sendUrl ? '送って' : '保存して'}終わります。`, '中止する', '続ける');
   S.paused = false; if (yes) { log('abort'); rejectAbort(); } else { log('abort_cancelled'); applyOutput(); }
 };
 function checkRotate() { $('rotate').hidden = isPortrait() || !rec.started || S.ended; }
-addEventListener('resize', () => { checkRotate(); if (stim && S.taskOn) { stim.resize(); S.still = false; } }); screen.orientation?.addEventListener?.('change', checkRotate);
+addEventListener('resize', () => { checkRotate(); if (stim && S.taskOn) { fitStim(); S.still = false; } }); screen.orientation?.addEventListener?.('change', checkRotate);
 
 // ---------------------------------------------------------------- 刺激と帯（課題の文字の後ろ）
 let stim = null, lastDraw = 0;
 const seed = (() => { let h = 0x811c9dc5; for (const c of pid || '') { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h || 1; })();
 const stimCfg = () => ({ mode: 'wheel', hub: 'down', R: 2, layout: 'grid', density: cfg.density, dmaxMm: cfg.dmaxMm, d0: 1, pxPerCm: 63, fov: 90, near: 0.4, far: 9, clearing: cfg.clearing });
+// 焦点距離を V1 の刺激の高さ（画面の高さ − 上下の帯。#v1area が V1 の CSS と同じ計算）から決め、見える範囲を V1 と同じにする。刺激は画面いっぱいに描く
+let fit = null;
+function fitStim() {
+  const H = $('stim').clientHeight, h1 = $('v1area').clientHeight || H; stim.cfg.fov = 2 * Math.atan(H / h1) * 180 / Math.PI; stim.resize();   // V1：縦 h1 px が 90°
+  fit = { canvasPx: [Math.round(stim.W), Math.round(stim.H)], v1HeightPx: h1, focalPx: r(stim.f, 1), fovVerticalDeg: r(stim.cfg.fov, 1), fovHorizontalDeg: r(2 * Math.atan(stim.W / 2 / stim.f) * 180 / Math.PI, 1) };
+}
+const omega = () => (cfg.direction === 'fall' ? 1 : -1) * cfg.omegaDegS;   // 符号つきの ω。V1 の dirFor と同じ
 // 判定の状態から、いま出すものを決める。shown：帯か動く刺激が出ている／moving：点が動いている
 function applyOutput() {
   const on = S.taskOn && !S.paused && !document.hidden && !!S[cfg.method]?.on, c = S.cond;
@@ -59,13 +66,13 @@ function applyOutput() {
   $('notice').hidden = !(shown && c === 'notice');
   const cv = $('stim'), visible = S.taskOn && !S.paused && (c === 'onset' || (c === 'appear' && moving));
   S.visible = visible; cv.style.visibility = visible ? 'visible' : 'hidden'; cv.style.opacity = c === 'onset' ? (moving ? cfg.movingOpacity : cfg.idleOpacity) : 1;
-  if (shown !== S.shown) { S.shown = shown; S.moving = moving; log(shown ? 'stim_start' : 'stim_end', { condition: c }); if (shown && c === 'appear') lastDraw = 0; }
+  if (shown !== S.shown) { S.shown = shown; S.moving = moving; log(shown ? 'stim_start' : 'stim_end', { condition: c, ...(CONDITIONS[c]?.moving ? { direction: cfg.direction, omegaDegS: omega() } : {}) }); if (shown && c === 'appear') lastDraw = 0; }
 }
 let frameReq = 0;
 function drawLoop(t) {
   if (!S.taskOn) return; frameReq = requestAnimationFrame(drawLoop);
   const dt = lastDraw ? (t - lastDraw) / 1000 : 0; lastDraw = t;
-  if (stim && S.visible && (S.moving || !S.still)) { stim.draw(S.moving ? dt : 0, S.moving ? -cfg.omegaDegS : 0); S.still = !S.moving; }   // 起き上がる向き（rise）＝ ω が負
+  if (stim && S.visible && (S.moving || !S.still)) { stim.draw(S.moving ? dt : 0, S.moving ? omega() : 0); S.still = !S.moving; }
 }
 
 // ---------------------------------------------------------------- フレームごとの判定と記録
@@ -96,16 +103,17 @@ setInterval(() => { if (S.taskOn && performance.now() - (S.lastFrameAt || 0) > 3
 const PHASE_NAME = { check: '動作の確認', baseline: '基準の姿勢', practice: '練習', questions: '質問', survey: '最後の質問', other: '説明' };
 function stateText(k) {
   const g = S[k], now = performance.now(), s = ms => (Math.max(0, ms) / 1000).toFixed(1); if (!g) return '';
-  if (g.on) return `提示中 ${s(now - g.since)} 秒${S.cond === 'none' ? '（なし：何も出さない）' : ''}`;
-  const count = g.over ? `悪い姿勢のカウント中 ${s(g.overMs)} / ${cfg.holdSec} 秒` : '';
-  return g.until > now ? `休み中 あと ${s(g.until - now)} 秒${count ? `・${count}` : ''}` : count || 'ふつう';
+  if (g.on) return `提示中 ${s(now - g.since)}秒${S.cond === 'none' ? '（出さない）' : ''}`;
+  const count = g.over ? `悪い姿勢 ${s(g.overMs)}/${cfg.holdSec}秒` : '';
+  return g.until > now ? `休み中 ${s(g.until - now)}秒${count ? `・${count}` : ''}` : count || 'ふつう';
 }
 function debugView() {
   const d = $('debug'), on = dev && cfg.debug && !!S.latest && !S.ended; d.hidden = !on; document.body.classList.toggle('with-debug', on); if (!on) return;
-  const L = S.latest, f = x => x === null || x === undefined ? '—' : x.toFixed(1), rel = cfg.method === 'rel';
-  if (!d.firstChild) { d.append(el('span'), button('この区間をとばす', '', () => { log('dev_skip'); S.skip?.(); })); }
+  const L = S.latest, f = x => x === null || x === undefined ? '—' : x.toFixed(1);
+  if (!d.firstChild) d.append(el('span'), button('とばす', '', () => { log('dev_skip'); S.skip?.(); }));
   d.lastChild.hidden = !S.skip;
-  d.firstChild.textContent = `条件：${S.cond ? CONDITIONS[S.cond].label : PHASE_NAME[S.phase] ?? S.phase}${S.phase === 'waiting' ? '（待機）' : ''}　残り ${S.remain === undefined ? '—' : `${Math.max(0, Math.ceil(S.remain / 1000))} 秒`}\nh ${f(L.hs)}°　基準 ${f(S.h0)}°　差 ${f(L.dh)}°　スマホ ${f(upright(L))}°\n${!S.taskOn ? '' : `${rel ? '▶' : '　'}相対 出す ${cfg.relOnDeg}°以上・止める ${cfg.relOffDeg}°以内\n　 ${stateText('rel')}\n${rel ? '　' : '▶'}絶対 出す ${cfg.absOnDeg}°超・止める ${cfg.absOffDeg}°以下\n　 ${stateText('abs')}\n`}${sensor?.fps.toFixed(0) ?? '—'} 回/秒${L.face ? '' : '　顔なし'}`;
+  const one = (k, name, on, off) => `${cfg.method === k ? '▶' : ''}${name}${on}/${off}° ${stateText(k)}`;
+  d.firstChild.textContent = `${S.cond ? CONDITIONS[S.cond].label : PHASE_NAME[S.phase] ?? S.phase} 残${S.remain === undefined ? '—' : Math.max(0, Math.ceil(S.remain / 1000))}秒 h${f(L.hs)} 基準${f(S.h0)} 差${f(L.dh)} スマホ${f(upright(L))}° ${sensor?.fps.toFixed(0) ?? '—'}回/秒${L.face ? '' : ' 顔なし'}${S.taskOn ? `\n${one('rel', '相対', cfg.relOnDeg, cfg.relOffDeg)}　${one('abs', '絶対', cfg.absOnDeg, cfg.absOffDeg)}` : ''}`;
 }
 // スマホの画面が水平から何度立っているか（垂直 = 90°）
 const upright = f => f.tiltFB === null ? null : 90 - Math.abs(f.tiltFB);
@@ -114,7 +122,7 @@ const upright = f => f.tiltFB === null ? null : 90 - Math.abs(f.tiltFB);
 let sensor = null, wake = null;
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* 使えない端末もある */ } }
 document.addEventListener('visibilitychange', async () => {
-  if (!rec.started || S.ended) return; log(document.hidden ? 'page_hidden' : 'page_visible'); applyOutput(); if (document.hidden) snapshot('hidden');
+  if (!rec.started || S.ended) return; log(document.hidden ? 'page_hidden' : 'page_visible'); applyOutput(); if (document.hidden) { S.awayAt = performance.now(); snapshot('hidden'); } else if (S.awayAt) { rec.away.push({ t: r(S.awayAt, 1), block: S.block, phase: S.phase, durationMs: r(performance.now() - S.awayAt, 0) }); S.awayAt = null; }
   if (document.hidden) return; keepAwake(); await sleep(800);
   if (sensor && !document.hidden && !S.ended && !sensor.cameraAlive()) { try { await sensor.openCamera(); log('camera_restarted'); } catch (e) { log('camera_restart_failed', { message: String(e.message || e) }); } }
 });
@@ -127,7 +135,8 @@ async function consent() {
   box.append(el('h1', '', '姿勢と画面の表示についての実験'),
     card('所要時間', `途中で ${cfg.orders[orderNo].length} 回、短い質問があります。`, '約 30 分'),
     card('概要', 'スマートフォンを使っているときの姿勢と、画面の表示についての実験です。画面の問題に答えていると、ときどき画面に何かが表示されることがあります。表示されても、気にせず問題を続けてください。どう反応してもかまいません。'),
-    card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。'),
+    card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。背もたれのあるいすでは、背中を背もたれから離して、座面の前の方に座ってください。ソファーやベッドは使わないでください。'),
+    card('問題の解き方', '電卓・メモ・ほかのアプリは使わず、頭の中で解いてください。分からない問題は、考え込まずに直感で選んでかまいません。正解の数で何かが決まることはありません。'),
     card('記録するもの', 'カメラで顔の向きを、スマホのセンサーで傾きを測ります。映像は保存も送信もしません。記録するのは数値だけです。'),
     card('途中でやめるとき', '右上の「中止」でいつでもやめられます。気分が悪くなったらすぐにやめてください。'),
     el('p', 'note', '光や画面の動きで体調が悪くなったことがある人、いま体調の悪い人は、参加しないでください。'), b);
@@ -148,6 +157,7 @@ function devPanel() {
       i.dataset.key = k; l.append(i); d.append(l);
     }
   }
+  d.append(el('p', 'note', '向き：「起き上がる」＝点が奥へ遠ざかる（画面では、点が上から下へ流れる）。「前に倒れる」＝点が手前へ近づく（画面では、下から上へ流れる）。V1 の rise・fall と同じです。'));
   const t = el('textarea'); t.dataset.key = 'orders'; t.value = [1, 2, 3, 4].map(k => `${k}: ${cfg.orders[k].join(', ')}`).join('\n');
   t.onchange = () => { const o = {}; for (const m of t.value.matchAll(/^\s*([1-4])\s*[:：]\s*(.+)$/gm)) o[m[1]] = m[2].split(/[,、\s]+/).filter(Boolean); if (validOrders(o)) set('orders', o); else msg.textContent = '順番の書き方が正しくありません（保存していません）'; };
   const l = el('label', 'wide', `条件の順番（いまの URL は order=${orderNo}）。none なし／notice 通知／appear 出現／onset 動き出し。1 つだけ書くと、その条件だけを試せます`); l.append(t);
@@ -158,11 +168,13 @@ function devPanel() {
 
 // ---------------------------------------------------------------- 2 許可と動作の確認
 async function startCheck() {
+  let seated = false;
   for (;;) {
     const box = el('div'), info = el('p', 'note', '「開始」を押すと、カメラと動きのセンサーの許可を聞かれます。どちらも「許可」を押してください。');
-    let motion, b; const pressed = new Promise(ok => { b = button('開始', 'primary', () => { b.disabled = true; motion = Sensor.askMotion(); say('動作を確認します。画面を見てください。'); ok(); }); });   // 許可は、押した処理の中で求める
-    box.append(el('h1', '', '準備'), el('p', '', 'スマホを縦向きに持ち、顔が画面の正面にくるようにしてください。音が出ます。'), info, b); show(box); await until(pressed);
-    rec.started = true; phase('check'); checkRotate();
+    let motion, b; const err = el('p', 'err'), lab = el('label', 'check item'), ck = el('input'), fig = el('div', 'figure seat'); err.setAttribute('role', 'alert'); fig.innerHTML = SEAT_FIGURE; ck.type = 'checkbox'; ck.id = 'seated'; ck.checked = seated; lab.append(ck, el('span', '', '背もたれに寄りかからずに座っています')); ck.onchange = () => { seated = ck.checked; if (seated) { err.textContent = ''; lab.classList.remove('miss'); } };
+    const pressed = new Promise(ok => { b = button('開始', 'primary', () => { if (!seated) { err.textContent = '座り方を確かめて、チェックを入れてください。'; lab.classList.add('miss'); return; } b.disabled = true; motion = Sensor.askMotion(); say('動作を確認します。画面を見てください。'); ok(); }); });   // 許可は、押した処理の中で求める
+    box.append(el('h1', '', '準備'), el('p', '', 'スマホを縦向きに持ち、顔が画面の正面にくるようにしてください。音が出ます。'), fig, lab, info, err, b); show(box); await until(pressed);
+    rec.started = true; phase('check'); log('seated_confirmed'); checkRotate();
     const items = { camera: 'カメラが動く', model: '顔を見つける準備（初回は少し時間がかかります）', face: '顔が見える', imu: 'スマホの傾きが分かる', fps: '処理の速さ' }, ul = el('ul', 'checks'), li = {};
     for (const [k, t] of Object.entries(items)) { li[k] = el('li', 'wait', t); ul.append(li[k]); }
     show(el('h1', '', '動作を確認しています'), el('p', '', '顔を画面の正面に向けて、お待ちください。'), ul);
@@ -192,7 +204,7 @@ async function startCheck() {
     } finally { S.collect = null; }
     if (!code) { keepAwake(); log('check_ok'); await until(sleep(600)); return; }
     log('check_failed', { code }); sensor.close();
-    const again = press('もう一度試す'), end = press('終了する（端末の情報だけ送る）', 'plain');
+    const again = press('もう一度試す'), end = press(sendUrl ? '終了する（端末の情報だけ送る）' : '終了する（端末の情報だけ保存する）', 'plain');
     show(el('h1', '', 'このままでは始められません'), el('p', 'err', reason), again[0], end[0]);
     if (await until(Promise.race([again[1].then(() => 'again'), end[1].then(() => 'end')])) === 'end') { const e = Error('check'); e.check = code; throw e; }
   }
@@ -202,26 +214,30 @@ async function startCheck() {
 // スマホの傾きと頭の前傾の条件を満たした状態が baselineSec 続くまで進めない。基準 h0 は、その間の h の中央値
 async function baseline(block) {
   S.block = block; phase('baseline'); S.buf = []; S.h0 = null;
-  const fig = el('div', 'figure'), list = el('ul', 'checks'), li = { face: el('li'), tilt: el('li'), head: el('li') }, guide = el('p', 'guide'), bar = el('div', 'bar'), fill = el('i'); fig.innerHTML = FIGURE; bar.append(fill); list.append(...Object.values(li));
+  const fig = el('div', 'figure'), list = el('ul', 'checks'), li = { face: el('li'), tilt: el('li'), head: el('li'), still: el('li') }, guide = el('p', 'guide'), bar = el('div', 'bar'), fill = el('i'); fig.innerHTML = FIGURE; bar.append(fill); list.append(...Object.values(li));
   show(el('p', 'baseText', cfg.baselineText), fig, guide, bar, list); say(cfg.baselineText);
-  const t0 = performance.now(); let since = null, lastOk = 0, win = [], missing = null, all = 0, finishOk; const done = new Promise(ok => { finishOk = ok; });
-  log('baseline_start', { baseTiltMinDeg: cfg.baseTiltMinDeg, baseHeadMaxDeg: cfg.baseHeadMaxDeg, sec: cfg.baselineSec });
+  const t0 = performance.now(); let since = null, lastOk = 0, movedAt = -Infinity, win = [], missing = null, all = 0, finishOk; const done = new Promise(ok => { finishOk = ok; });
+  log('baseline_start', { baseTiltMinDeg: cfg.baseTiltMinDeg, baseHeadMaxDeg: cfg.baseHeadMaxDeg, baseSpreadMaxDeg: cfg.baseSpreadMaxDeg, sec: cfg.baselineSec });
+  const spread = w => { const v = w.map(f => f.h).filter(x => x !== null).sort((a, b) => a - b); return v.length ? v[Math.floor(.9 * (v.length - 1))] - v[Math.floor(.1 * (v.length - 1))] : 0; };
   const look = L => {   // L = null：フレームが来ていない
     const now = L ? L.t : performance.now(), up = L ? upright(L) : null, h = L ? L.hs : null, seen = h !== null && up !== null; all++;
-    const okTilt = seen && up >= cfg.baseTiltMinDeg, okHead = seen && Math.abs(h) <= cfg.baseHeadMaxDeg, good = okTilt && okHead, miss = !seen ? 'face' : !okTilt ? (okHead ? 'tilt' : 'tilt+head') : !okHead ? 'head' : '';
-    if (good) { since ??= now; lastOk = now; win.push(L); } else if (since !== null && now - lastOk > cfg.baseGraceSec * 1000) { since = null; win = []; }
+    const okTilt = seen && up >= cfg.baseTiltMinDeg, okHead = seen && Math.abs(h) <= cfg.baseHeadMaxDeg, good = okTilt && okHead, posture = !seen ? 'face' : !okTilt ? (okHead ? 'tilt' : 'tilt+head') : !okHead ? 'head' : '';
+    if (good) { since ??= now; lastOk = now; win.push(L);
+      if (spread(win) > cfg.baseSpreadMaxDeg) { movedAt = now; while (spread(win) > cfg.baseSpreadMaxDeg) win.shift(); since = win[0].t; }   // 頭が動いたら、動く前の分を捨てて、止まってからの時間を数える
+    } else if (since !== null && now - lastOk > cfg.baseGraceSec * 1000) { since = null; win = []; }
+    const moving = good && now - movedAt < 700, miss = posture || (moving ? 'still' : '');
     const set = (e, ok, t) => { e.className = ok ? 'ok' : 'wait'; e.textContent = t; }, deg = x => `${Math.round(x)}°`;
-    set(li.face, seen, seen ? '顔が見えている' : '顔が見えていない'); set(li.tilt, okTilt, `スマホの傾き：${seen ? deg(up) : '—'}（${cfg.baseTiltMinDeg}° 以上）`); set(li.head, okHead, `頭の傾き：${seen ? deg(h) : '—'}（${cfg.baseHeadMaxDeg}° 以下）`);
-    if (since !== null) guide.textContent = `そのまま動かないでください（あと ${Math.max(0, Math.ceil(cfg.baselineSec - (now - since) / 1000))} 秒）`;
+    set(li.face, seen, seen ? '顔が見えている' : '顔が見えていない'); set(li.tilt, okTilt, `スマホの傾き：${seen ? deg(up) : '—'}（${cfg.baseTiltMinDeg}° 以上）`); set(li.head, okHead, `頭の傾き：${seen ? deg(h) : '—'}（${cfg.baseHeadMaxDeg}° 以下）`); set(li.still, good && !moving, moving ? '頭が動いている' : good ? '頭が止まっている' : '頭を止める');
+    if (moving) guide.textContent = '頭を動かさずに画面を見てください。'; else if (since !== null) guide.textContent = `そのまま動かないでください（あと ${Math.max(0, Math.ceil(cfg.baselineSec - (now - since) / 1000))} 秒）`;
     else guide.textContent = !seen ? '顔全体がカメラに映るようにしてください。' : [okTilt ? '' : 'スマホをもっと立てて、目の高さ近くまで上げてください。', okHead ? '' : h > 0 ? '顔が下を向いています。背筋を伸ばして、顔を起こしてください。' : '顔が上を向いています。あごを少し引いてください。'].join('');
-    guide.classList.toggle('good', since !== null); fill.style.width = `${since === null ? 0 : Math.min(100, (now - since) / cfg.baselineSec / 10)}%`;
+    guide.classList.toggle('good', since !== null && !moving); fill.style.width = `${since === null ? 0 : Math.min(100, (now - since) / cfg.baselineSec / 10)}%`;
     if (miss !== missing) { missing = miss; log('baseline_state', { missing: miss || null, h: r(h), uprightDeg: r(up) }); }
     if (good && now - since >= cfg.baselineSec * 1000) finishOk(now);
   };
   let last = 0; S.watch = L => { if (L.t < t0) return; last = performance.now(); look(L); };   /* 画面が出る前に撮ったフレームは使わない */ const timer = setInterval(() => { if (performance.now() - last > 500) look(null); }, 250);
   let at; try { at = await until(done); } finally { S.watch = null; clearInterval(timer); }
   const v = win.map(f => f.h).filter(x => x !== null).sort((a, b) => a - b), h0 = median(v), m = k => r(median(win.map(k)));
-  const b = { block, attempt: 1, t: r(at, 1), h0: r(h0, 3), spreadDeg: r(v[Math.floor(.9 * (v.length - 1))] - v[Math.floor(.1 * (v.length - 1))]), frames: v.length, framesAll: all, tiltFB: m(f => f.tiltFB), pitch: m(f => f.pitch), irisPx: m(f => f.irisPx), uprightDeg: m(upright), waitSec: r((since - t0) / 1000), totalSec: r((at - t0) / 1000), baseTiltMinDeg: cfg.baseTiltMinDeg, baseHeadMaxDeg: cfg.baseHeadMaxDeg };
+  const b = { block, attempt: 1, t: r(at, 1), h0: r(h0, 3), spreadDeg: r(v[Math.floor(.9 * (v.length - 1))] - v[Math.floor(.1 * (v.length - 1))]), frames: v.length, framesAll: all, tiltFB: m(f => f.tiltFB), pitch: m(f => f.pitch), irisPx: m(f => f.irisPx), uprightDeg: m(upright), waitSec: r((since - t0) / 1000), totalSec: r((at - t0) / 1000), baseTiltMinDeg: cfg.baseTiltMinDeg, baseHeadMaxDeg: cfg.baseHeadMaxDeg, baseSpreadMaxDeg: cfg.baseSpreadMaxDeg };
   S.h0 = h0; rec.baselines.push(b); log('baseline', b);
 }
 
@@ -231,34 +247,36 @@ const usedKey = `posture-vection-lab.v2.used.${pid}`;
 const loadUsed = () => { if (isTest) return []; try { return JSON.parse(localStorage.getItem(usedKey) || '[]'); } catch { return []; } };
 const saveUsed = () => { if (!isTest) try { localStorage.setItem(usedKey, JSON.stringify([...bank.used].filter(id => !bank.practice.some(q => q.id === id)))); } catch { /* 読み込み直したときの重複を防ぐだけ */ } };
 async function runTask(block, cond, sec) {
+  const away0 = rec.away.length;
   S.block = block; S.cond = cond; S.rel = relTrigger(cfg); S.abs = absTrigger(cfg); S.buf = []; S.still = false;
   $('screen').hidden = true; $('task').hidden = false; $('notice').textContent = cfg.noticeText;
   const moving = cond && CONDITIONS[cond].moving;
-  if (moving) { stim ??= new StimulusRenderer($('stim'), stimCfg(), seed); stim.cfg = { ...stim.cfg, ...stimCfg() }; stim.reset(); stim.resize(); }
+  if (moving) { stim ??= new StimulusRenderer($('stim'), stimCfg(), seed); stim.cfg = { ...stim.cfg, ...stimCfg() }; stim.reset(); fitStim(); log('stim_fit', fit); }
   phase(block < 0 ? 'practice' : 'task'); S.taskOn = !!cond; S.shown = S.moving = 0; applyOutput();
   if (cond) { lastDraw = 0; frameReq = requestAnimationFrame(drawLoop); }
   log('task_start', { condition: cond, set: block < 0 ? 0 : bank.assign[block] ?? null, plannedSec: sec });
+  const where = $('where').textContent, showLeft = () => { const n = Math.max(0, Math.ceil(left / 1000)), t = `${where}　残り ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; if ($('where').textContent !== t) $('where').textContent = t; };
   // 残り時間は、画面が見えていて、確認の画面が出ていない間だけ減らす
   let left = sec * 1000, prev = performance.now(), over = false, timer, finishedAtSec = null, stop; const done = new Promise(ok => { stop = ok;
-    timer = setInterval(() => { const now = performance.now(), dt = now - prev; prev = now; if (!document.hidden && !S.paused && dt < 1500) left -= dt; S.remain = left; if (left <= 0) ok('time'); }, 100); S.skip = () => ok('skip');
+    timer = setInterval(() => { const now = performance.now(), dt = now - prev; prev = now; if (!document.hidden && !S.paused && dt < 1500) left -= dt; S.remain = left; showLeft(); if (left <= 0) ok('time'); }, 100); S.skip = () => ok('skip');
   }).then(x => { over = true; return x; });
-  const item = async () => {   // 1 問。その組を解き終えたら、練習は終わり、ブロックは待機画面
-    const got = bank.next(block), box = el('div'), shownAt = performance.now();
+  showLeft(); let fillers = 0; const item = async () => {   // 1 問。その組を解き終えたら、練習は終わり、ブロックは残りの時間、予備の問題（filler）を出し続ける
+    let got = bank.next(block); const box = el('div'), shownAt = performance.now();
     if (!got) {
       if (block < 0) { stop('all_answered'); await done; return; }
-      finishedAtSec = r((sec * 1000 - left) / 1000, 1); log('questions_finished', { sec: finishedAtSec }); phase('waiting');
-      const c = el('div', 'center'); c.append(el('p', 'big', 'そのままお待ちください')); $('taskBody').replaceChildren(c); await done; return;
-    }
-    saveUsed(); const { q, set, perm } = got, row = { id: q.id, type: q.type, set, block, condition: cond, borrowed: false, order: perm, shownAt: r(shownAt, 1), answeredAt: null, choice: null, correct: null }; rec.answers.push(row);
+      if (!fillers) { finishedAtSec = r((sec * 1000 - left) / 1000, 1); log('questions_finished', { sec: finishedAtSec }); phase('filler'); }
+      const f = filler(`${block + 1}-${++fillers}`); got = { q: f, set: null, perm: f.choices.map((_, i) => i) };
+    } else saveUsed();
+    const { q, set, perm } = got, row = { id: q.id, type: q.type, filler: !!q.filler, set, block, condition: cond, borrowed: false, order: perm, shownAt: r(shownAt, 1), answeredAt: null, choice: null, correct: null, ...(q.filler ? { q: q.q, choices: q.choices, answer: q.answer } : {}) }; rec.answers.push(row);
     const mark = el('div', 'mark'), list = el('div', 'choices');
     const picked = new Promise(ok => { for (const i of perm) { const b = button(q.choices[i], '', () => { if (row.choice !== null || over) return; row.answeredAt = r(performance.now(), 1); row.choice = i; row.correct = i === q.answer; b.classList.add('sel'); if (row.correct) mark.textContent = '○'; setTimeout(ok, 450); }); b.dataset.i = i; list.append(b); } });
     if (q.text) box.append(el('p', '', q.text)); box.append(el('p', 'q', q.q), list, mark); $('taskBody').replaceChildren(box); $('taskBody').scrollTop = 0; await Promise.race([picked, done]);
   };
   let why;
   try { while (!over) await until(item()); why = await done; }
-  finally { clearInterval(timer); S.taskOn = false; cancelAnimationFrame(frameReq); applyOutput(); S.skip = null; S.remain = undefined; $('task').hidden = true; $('taskBody').replaceChildren(); }
+  finally { clearInterval(timer); $('where').textContent = where; S.taskOn = false; cancelAnimationFrame(frameReq); applyOutput(); S.skip = null; S.remain = undefined; $('task').hidden = true; $('taskBody').replaceChildren(); }
   log('task_end', { condition: cond, reason: why, judged: cond ? { rel: S.rel.count, abs: S.abs.count } : null });
-  const sum = { counts: cond ? { rel: S.rel.count, abs: S.abs.count } : null, reason: why, taskSec: r((sec * 1000 - Math.max(0, left)) / 1000, 1), finishedAll: finishedAtSec !== null, finishedAtSec, byType: statsByType(rec.answers.filter(a => a.block === block)) }; S.cond = null; return sum;
+  const sum = { counts: cond ? { rel: S.rel.count, abs: S.abs.count } : null, reason: why, taskSec: r((sec * 1000 - Math.max(0, left)) / 1000, 1), finishedAll: finishedAtSec !== null, finishedAtSec, byType: statsByType(rec.answers.filter(a => a.block === block && !a.filler)), filler: statsByType(rec.answers.filter(a => a.block === block && a.filler))['予備'] ?? null, away: { count: rec.away.length - away0, ms: rec.away.slice(away0).reduce((a, x) => a + x.durationMs, 0) } }; S.cond = null; return sum;
 }
 
 // ---------------------------------------------------------------- 質問
@@ -291,24 +309,25 @@ async function blockQuestions(block, cond) {
 async function survey() {
   S.block = -1; phase('survey'); $('where').textContent = '最後の質問'; const t0 = performance.now();
   const conds = rec.blocks.map((x, i) => ({ ...x, i })), rank = [], box = el('div', 'item'), g = el('div', 'col'); let unsure = false;
-  const items = {}, ready = () => {}, [b, p, msg] = submit('次へ', () => [...(conds.length < 2 || unsure || rank.length === conds.length ? [] : [['ranking', `よかった順（${conds.length} つ全部を順に押すか、「分からない」）`, box]]), ...[['grip', '持ち方'], ['glasses', '眼鏡やコンタクトレンズ']].filter(([k]) => items[k].value === null).map(([k, t]) => [k, t, items[k]])]);
+  const items = {}, ready = () => {}, [b, p, msg] = submit('次へ', () => [...(conds.length < 2 || unsure || rank.length === conds.length ? [] : [['ranking', `よかった順（${conds.length} つ全部を順に押すか、「分からない」）`, box]]), ...[['grip', '持ち方'], ['glasses', '眼鏡やコンタクトレンズ'], ['backrest', '背もたれ']].filter(([k]) => items[k].value === null).map(([k, t]) => [k, t, items[k]])]);
   const paint = () => { [...g.children].forEach((x, i) => { if (i < conds.length) { const k = rank.indexOf(i); x.textContent = `${k < 0 ? '　' : `${k + 1} 位`}　${i + 1} 回目：${CONDITIONS[conds[i].condition].rank}`; x.classList.toggle('on', k >= 0); } else x.classList.toggle('on', unsure); }); ready(); };
   conds.forEach((_, i) => g.append(button('', '', () => { unsure = false; const k = rank.indexOf(i); if (k >= 0) rank.splice(k, 1); else rank.push(i); paint(); }))); g.append(button('分からない', '', () => { unsure = !unsure; rank.length = 0; paint(); }));
   box.append(el('p', '', 'どの回がよかったですか。よかった順に押してください（もう一度押すと取り消せます）。'), g);
   items.grip = choice('ふだん、スマホをどのように持って使いますか。', [['one', '片手で持ち、その手で操作する'], ['one_other', '片手で持ち、もう片方の手で操作する'], ['both', '両手で持つ'], ['desk', '机や台に置く'], ['lying', '寝ころんで使うことが多い'], ['other', 'その他']], ready);
   items.glasses = choice('いま、眼鏡やコンタクトレンズをつけていますか。', [['none', 'つけていない'], ['glasses', '眼鏡'], ['contacts', 'コンタクトレンズ']], ready);
+  items.backrest = choice('実験中、背もたれに寄りかかりましたか。', [['no', 'いいえ'], ['sometimes', 'ときどき'], ['mostly', 'ほとんど']], ready);
   const free = el('div', 'item'), t = el('textarea'); t.rows = 4; t.maxLength = 1000; free.append(el('p', '', '気づいたこと、感じたことがあれば書いてください（なくてもかまいません）。'), t);
-  paint(); show(el('h1', '', '最後の質問'), ...(conds.length > 1 ? [box] : []), items.grip, items.glasses, free, msg, b); await until(p);
-  rec.survey = { ranking: unsure || conds.length < 2 ? null : rank.map(i => ({ block: conds[i].block, condition: conds[i].condition })), rankingUnsure: unsure, grip: items.grip.value, glasses: items.glasses.value, free: t.value, ms: r(performance.now() - t0, 0) }; log('survey');
+  paint(); show(el('h1', '', '最後の質問'), ...(conds.length > 1 ? [box] : []), items.grip, items.glasses, items.backrest, free, msg, b); await until(p);
+  rec.survey = { ranking: unsure || conds.length < 2 ? null : rank.map(i => ({ block: conds[i].block, condition: conds[i].condition })), rankingUnsure: unsure, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, free: t.value, ms: r(performance.now() - t0, 0) }; log('survey');
 }
 
 // ---------------------------------------------------------------- 6 送信
 function payload(result) {
   return { app: 'posture-vection-lab/v2', version: VERSION, pid, test: isTest, dev, order: orderNo, sequence: cfg.orders[orderNo], result, createdAt: new Date(clock.dateNowMs).toISOString(), finishedAt: new Date().toISOString(), clock: { ...clock, note: '実際の時刻[ms] = dateNowMs + (t − perfNowMs)' },
-    config: cfg, configChanged: Object.keys(DEFAULTS).filter(k => JSON.stringify(DEFAULTS[k]) !== JSON.stringify(cfg[k])), stimulus: { version: STIM_VERSION, seed, pattern: 'wheel_rise_low_grid（ホイール上部・格子・点少なめ・起き上がる向き）', ...stimCfg() },
+    config: cfg, configChanged: Object.keys(DEFAULTS).filter(k => JSON.stringify(DEFAULTS[k]) !== JSON.stringify(cfg[k])), stimulus: { version: STIM_VERSION, seed, pattern: `wheel_${cfg.direction}_low_grid（ホイール上部・格子・点少なめ・${cfg.direction === 'fall' ? '前に倒れる向き：点は手前へ近づき、画面では下から上へ流れる' : '起き上がる向き：点は奥へ遠ざかり、画面では上から下へ流れる'}）`, ...stimCfg(), direction: cfg.direction, omegaDegS: omega(), movingOpacity: cfg.movingOpacity, idleOpacity: cfg.idleOpacity, fit },
     judge: { h: '推定法②：頭の前傾（顔の向き＋スマホの傾き、重力基準、下向きが＋、度）。posture-lab の headInclinationRaw と同じ関数', smoothing: '判定には hSmooth（直前 smoothSec 秒の中央値）を使う', imu },
     device: { userAgent: navigator.userAgent, platform: navigator.userAgentData?.platform ?? navigator.platform ?? null, model: deviceModel, language: navigator.language, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], devicePixelRatio, ...(sensorInfo ?? {}) },
-    questions: { version: qVersion, assignment: bank?.assign ?? null, exhausted: rec.blocks.some(b => b.finishedAll) }, baselines: rec.baselines, blocks: rec.blocks, survey: rec.survey, answers: rec.answers, reading: rec.reading, events: rec.events, phases: PHASES, frameColumns: COLS, frames: rec.frames };
+    questions: { version: qVersion, assignment: bank?.assign ?? null, exhausted: rec.blocks.some(b => b.finishedAll) }, baselines: rec.baselines, blocks: rec.blocks, survey: rec.survey, answers: rec.answers, away: { count: rec.away.length, totalMs: rec.away.reduce((a, x) => a + x.durationMs, 0), list: rec.away }, reading: rec.reading, events: rec.events, phases: PHASES, frameColumns: COLS, frames: rec.frames };
 }
 const imu = { ...IMU, codes: '0 なし／1 方向（deviceorientation）／2 加速度の重力成分' }; let qVersion = null, sensorInfo = null, deviceModel = null;
 navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']).then(x => { deviceModel = `${x.model || ''} ${x.platformVersion || ''}`.trim() || null; }).catch(() => {});
@@ -336,14 +355,14 @@ function deliver(name, text, { title, lead, auto = false, later = null }) {
       msg.textContent = `${before}ファイル名：${name}。保存したファイルを、この実験の案内が届いた連絡先へ送ってください。`; extra.replaceChildren(confirm);
     };
     const send = async () => {
-      if (sending) return; if (!sendUrl) { await save('送り先が URL に入っていないので、ファイルに保存します。'); return; }
+      if (sending) return;
       sending = true; sendB.textContent = '送っています…'; let err = null;
       for (let i = 1; i <= 3 && !ended; i++) { msg.textContent = i > 1 ? `画面を閉じないでください。送り直しています（${i}/3）` : '画面を閉じないでください。'; try { await post(text); err = null; break; } catch (e) { err = e; if (i < 3) await sleep(1500 * i); } }
       if (ended) return; sending = false; if (!err) { end('sent'); return; }
       sendB.textContent = 'もう一度送る'; await save('送れませんでした。ファイルに保存します。');
     };
-    const sendB = button('送る', 'primary', send), saveB = button('ファイルを保存', 'primary second', () => save(''));
-    show(el('h1', '', title), el('p', '', lead), sendB, saveB, msg, extra, ...(later ? [button(later, 'plain wide', () => end('later'))] : [])); if (auto && sendUrl) send();
+    const sendB = button('送る', 'primary', send), saveB = button('ファイルを保存', sendUrl ? 'primary second' : 'primary', () => save(''));
+    show(el('h1', '', title), el('p', '', lead), ...(sendUrl ? [sendB] : []), saveB, msg, extra, ...(later ? [button(later, 'plain wide', () => end('later'))] : [])); if (auto && sendUrl) send();
   });
 }
 const PURPOSE = 'この実験では、姿勢が前に傾いたときに画面に表示を出し、その出し方によって姿勢がどう変わるかを調べました。はじめに目的をくわしく伝えなかったのは、ふだんどおりの姿勢を測るためです。';
@@ -357,7 +376,7 @@ async function finish(result) {
   addEventListener('beforeunload', warnLeave); show(el('p', 'center', '記録をまとめています…'));
   const text = await snapshot('end', result); window.__v2.text = text; sensor?.close(); wake?.release?.().catch?.(() => {}); try { speechSynthesis.cancel(); } catch { /* なくてよい */ }
   const early = result === 'aborted' || result.startsWith('check_failed');   // 送って終わると伝えて押してもらったので、すぐ送り始める
-  const how = await deliver(fileName, text, { title: early ? '記録を送ります' : 'あと少しです', lead: `まだ画面を閉じないでください。${sendUrl ? '「送る」を押すと、記録を送って終わります。' : '「ファイルを保存」を押してください（iPhone は「"ファイル"に保存」を選ぶ）。'}`, auto: early });
+  const how = await deliver(fileName, text, { title: early ? (sendUrl ? '記録を送ります' : '記録を保存してください') : 'あと少しです', lead: `まだ画面を閉じないでください。${sendUrl ? '「送る」を押すと、記録を送って終わります。' : '「ファイルを保存」を押してください（iPhone は「"ファイル"に保存」を選ぶ）。'}`, auto: early });
   await store.remove(runId).catch(() => {}); removeEventListener('beforeunload', warnLeave); thanks(how, !result.startsWith('check_failed'));
 }
 // 前に途中で閉じた・送れていない記録。戻り値：true なら、ここで終わり（最後まで終えた人）

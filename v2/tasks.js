@@ -27,6 +27,12 @@ export class TaskBank {
     return { q, set, perm: fixedChoices(q) ? idx : shuffle(idx, this.rnd) };
   }
 }
+// 予備の問題（filler）：組を解き終えたあとに出す、やさしい暗算（2 桁＋1 桁、2 桁−1 桁）。条件の比較には使わない
+export function filler(n, rnd = Math.random) {
+  const int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), plus = rnd() < 0.5, a = int(21, 89), b = int(2, 9), ans = plus ? a + b : a - b;
+  const near = shuffle([1, -1, 2, -2, 10, -10], rnd).slice(0, 3).map(d => ans + d), choices = shuffle([ans, ...near], rnd).map(String);
+  return { id: `F-${n}`, type: '予備', filler: true, text: '', q: `${a} ${plus ? '＋' : '−'} ${b} ＝ ？`, choices, answer: choices.indexOf(String(ans)) };
+}
 // 種類ごとの正答率と回答時間。answers は 1 ブロック分
 export function statsByType(answers) {
   const out = {};
