@@ -22,7 +22,7 @@ h1{font-size:23px;line-height:1.45;margin:0 0 12px}h2{font-size:18px;margin:24px
 #taskBody p{text-shadow:0 0 3px #10151d,0 0 3px #10151d,0 0 6px #10151d}
 .q{font-weight:700}.choices{display:grid;gap:10px;margin-top:14px}.choices button{text-align:left;background:#26354799;text-shadow:0 0 3px #10151d}.choices button.sel{border-color:#fff}
 .mark{height:30px;text-align:center;font-size:22px;line-height:30px;color:#5ad0c8}
-.item{margin:0 0 26px}.item>p{font-weight:700;margin:0 0 8px}.row{display:flex;gap:10px}.row button{flex:1}.col{display:grid;gap:10px}button.on{background:#1f8f86;border-color:#5ad0c8}
+.item{margin:0 0 26px}.item>p{font-weight:700;margin:0 0 8px}.row{display:flex;gap:10px}.row button{flex:1}.item.miss{outline:2px solid #ffb4a9;outline-offset:8px;border-radius:6px}.col{display:grid;gap:10px}button.on{background:#1f8f86;border-color:#5ad0c8}
 .slider{display:flex;align-items:center;gap:12px}.slider input{flex:1;height:44px;margin:0;accent-color:#5ad0c8}.slider output{width:2em;text-align:right;font-size:20px;font-weight:700}.slider input.untouched{opacity:.45}.ends{display:flex;justify-content:space-between;font-size:13px;color:#aab6c5;padding-right:3em}
 textarea,input[type=text],input[type=number],select{font:inherit;font-size:16px;width:100%;color:#f5f6f8;background:#1a2330;border:1px solid #718096;border-radius:10px;padding:10px}
 #rotate,#dialog{position:fixed;inset:0;z-index:60;background:#10151df2;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:20px}
@@ -31,3 +31,8 @@ textarea,input[type=text],input[type=number],select{font:inherit;font-size:16px;
 #debug button{pointer-events:auto;display:block;min-height:36px;padding:2px 10px;font-size:12px;margin-top:4px}
 .dev{border:1px solid #d5a03a;border-radius:12px;padding:12px;margin:0 0 24px;font-size:15px}.dev summary{font-weight:700;color:#f3c66b}.dev label{display:grid;grid-template-columns:1fr 7.5em;gap:10px;align-items:center;margin:8px 0}.dev label.wide{grid-template-columns:1fr}.dev input[type=checkbox]{width:26px;height:26px}.dev textarea{height:130px;font:13px/1.5 ui-monospace,Menlo,monospace}
 .cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1}
+button.wide{width:100%;margin-top:14px}button.primary.second{background:#263547;border-color:#5ad0c8;margin-top:12px}
+.card{background:#1a2330;border:1px solid #2f3e50;border-left:4px solid #5ad0c8;border-radius:12px;padding:12px 16px;margin:0 0 12px}.card h2{font-size:15px;color:#5ad0c8;margin:0 0 4px}.card p{margin:0;font-size:16px;line-height:1.65}.card .cardBig{font-size:24px;font-weight:700;line-height:1.4}
+.gap{margin-top:14px}.baseText{font-size:18px;font-weight:700;line-height:1.5;margin:0 0 6px}.figure{max-width:235px;margin:0 auto 4px}.figure svg{display:block;width:100%}.guide{font-size:18px;font-weight:700;line-height:1.5;min-height:3em;margin:0 0 6px;color:#ffe08a}.guide~.checks{margin:0;font-size:15px}.guide~.checks li{padding:4px 0}.guide.good{color:#5ad0c8}
+.bar{height:10px;border-radius:5px;background:#2b3848;overflow:hidden;margin-bottom:8px}.bar i{display:block;height:100%;width:0;background:#5ad0c8}
+.with-debug #screen{padding-bottom:110px}.with-debug #taskBody{bottom:calc(200px + env(safe-area-inset-bottom))}
