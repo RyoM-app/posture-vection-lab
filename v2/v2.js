@@ -1,10 +1,10 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.3.0';
-import { relTrigger, absTrigger } from './trigger.js?v=0.3.0';
-import { TaskBank, checkQuestions, statsByType, filler } from './tasks.js?v=0.3.0';
-import * as store from './store.js?v=0.3.0';
-import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.3.0';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.3.0';
+import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.3.1';
+import { relTrigger, absTrigger } from './trigger.js?v=0.3.1';
+import { TaskBank, checkQuestions, statsByType, filler } from './tasks.js?v=0.3.1';
+import * as store from './store.js?v=0.3.1';
+import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.3.1';
+import { Sensor, isPortrait, IMU } from './sensor.js?v=0.3.1';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -41,9 +41,10 @@ function say(text) { try { speechSynthesis.cancel(); const u = new SpeechSynthes
 function ask(text, yes, no) { return new Promise(ok => { $('dialogText').textContent = text; $('dialogYes').textContent = yes; $('dialogNo').textContent = no; $('dialog').hidden = false; const f = v => () => { $('dialog').hidden = true; ok(v); }; $('dialogYes').onclick = f(true); $('dialogNo').onclick = f(false); }); }
 $('abort').onclick = async () => {
   if (S.ended || !$('dialog').hidden) return;
-  log('abort_pressed'); S.paused = true; applyOutput();
+  log('abort_pressed'); S.paused = true; applyOutput(); const t0 = performance.now();   // S.paused の間は、残り時間・判定・基準の姿勢を止める
   const yes = await ask(`実験を中止しますか？ ここまでの記録を${sendUrl ? '送って' : '保存して'}終わります。`, '中止する', '続ける');
-  S.paused = false; if (yes) { log('abort'); rejectAbort(); } else { log('abort_cancelled'); applyOutput(); }
+  S.paused = false; log('abort_confirm', { shownAt: r(t0, 1), choice: yes ? 'abort' : 'continue', durationMs: r(performance.now() - t0, 0) });
+  if (yes) { log('abort'); rejectAbort(); } else { log('abort_cancelled'); applyOutput(); }
 };
 function checkRotate() { $('rotate').hidden = isPortrait() || !rec.started || S.ended; }
 addEventListener('resize', () => { checkRotate(); if (stim && S.taskOn) { fitStim(); S.still = false; } }); screen.orientation?.addEventListener?.('change', checkRotate);
@@ -220,6 +221,7 @@ async function baseline(block) {
   log('baseline_start', { baseTiltMinDeg: cfg.baseTiltMinDeg, baseHeadMaxDeg: cfg.baseHeadMaxDeg, baseSpreadMaxDeg: cfg.baseSpreadMaxDeg, sec: cfg.baselineSec });
   const spread = w => { const v = w.map(f => f.h).filter(x => x !== null).sort((a, b) => a - b); return v.length ? v[Math.floor(.9 * (v.length - 1))] - v[Math.floor(.1 * (v.length - 1))] : 0; };
   const look = L => {   // L = null：フレームが来ていない
+    if (S.paused) { since = null; win = []; return; }   // 中止の確認の間は進めない。続けたら、5 秒を数え直す
     const now = L ? L.t : performance.now(), up = L ? upright(L) : null, h = L ? L.hs : null, seen = h !== null && up !== null; all++;
     const okTilt = seen && up >= cfg.baseTiltMinDeg, okHead = seen && Math.abs(h) <= cfg.baseHeadMaxDeg, good = okTilt && okHead, posture = !seen ? 'face' : !okTilt ? (okHead ? 'tilt' : 'tilt+head') : !okHead ? 'head' : '';
     if (good) { since ??= now; lastOk = now; win.push(L);

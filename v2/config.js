@@ -1,6 +1,6 @@
 // V2（オンライン実験）の設定。依頼：改修依頼_V2アプリ_オンライン実験_20261220、改修依頼_V2_P99試行の修正_20261222、改修依頼_V2_0.2.0試行の修正_20261222夜
 // 本番の値はこのファイルの DEFAULTS。&dev=1（P99 だけ）の設定パネルで変えた値は、その端末の中だけで使う。
-export const VERSION = 'v2-0.3.0';
+export const VERSION = 'v2-0.3.1';
 export const CONDITIONS = {
   none: { label: 'なし', rank: '何も出なかった回', moving: false },
   notice: { label: '通知', rank: '画面の上に文字の帯が出た回', moving: false },

@@ -1,4 +1,4 @@
-# V2 の記録の形式（v2-0.3.0）
+# V2 の記録の形式（v2-0.3.1）
 1 人 1 つの JSON。`t` はミリ秒で、実際の時刻は `clock.dateNowMs + (t − clock.perfNowMs)`。
 
 - `pid`、`test`（P99 なら true）、`dev`、`order`、`sequence`（条件の順番）、`version`
@@ -12,7 +12,7 @@
 - `answers[]`：問題の番号、組、`type`、`borrowed`（0.2.0 からは常に false）、`order`（表示した並び。元の番号）、`shownAt`・`answeredAt`、`choice`（元の番号）、`correct`。時間切れは `choice` が null。0.3.0 から `filler`（true は予備の問題。**条件の比較には使わない**。`q`・`choices`・`answer` つき）
 - `reading[]`：0.2.0 からは空（）
 - `survey`：`ranking`（よかった順）、`rankingUnsure`、`grip`、`glasses`、`backrest`（no／sometimes／mostly。0.3.0 から）、`free`
-- `events[]`：`judge_start`・`judge_end`（`method` が rel／abs、`active` は刺激に使ったほう、`reason` は recovered／max）、`seated_confirmed`、`stim_start`・`stim_end`（動く刺激は `direction`・`omegaDegS` つき）、`baseline`、`lost_start`・`lost_end`、`page_hidden`・`page_visible`、`questions_finished`、`baseline_state`（足りない条件 `missing`）、`submit_blocked`、`stored`・`store_failed`、`abort` など
+- `events[]`：`judge_start`・`judge_end`（`method` が rel／abs、`active` は刺激に使ったほう、`reason` は recovered／max）、`seated_confirmed`、`stim_start`・`stim_end`（動く刺激は `direction`・`omegaDegS` つき）、`baseline`、`lost_start`・`lost_end`、`page_hidden`・`page_visible`、`questions_finished`、`baseline_state`（足りない条件 `missing`）、`submit_blocked`、`stored`・`store_failed`、`abort`、`abort_confirm`（0.3.1 から。中止の確認を出した時刻 `shownAt`、選んだ方 `choice`：continue／abort、`durationMs`）など
 - `frames[]`：`frameColumns` の順の配列。角度は度
   - `h`（そのフレームの値）、`hSmooth`、`dh`（`hSmooth` − 基準）、`pitch`・`yaw`・`roll`、`tiltFB`・`tiltLR`、`face`、`faceValid`、`imu`（0 なし／1 方向／2 加速度）
   - `relOver`・`absOver`：そのフレームで角度を超えているか（見失いは null）。`relOn`・`absOn`：続いた時間や休みも入れた判定（課題の間だけ）
