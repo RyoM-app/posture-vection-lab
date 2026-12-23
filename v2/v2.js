@@ -1,10 +1,10 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.4.1';
-import { relTrigger, absTrigger } from './trigger.js?v=0.4.1';
-import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.4.1';
-import * as store from './store.js?v=0.4.1';
-import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.4.1';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.4.1';
+import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.5.0';
+import { relTrigger, absTrigger } from './trigger.js?v=0.5.0';
+import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.5.0';
+import * as store from './store.js?v=0.5.0';
+import { FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.5.0';
+import { Sensor, isPortrait, IMU } from './sensor.js?v=0.5.0';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -23,7 +23,7 @@ const sendUrl = (() => { try { const u = new URL(Q.get('send')); return u.protoc
 let cfg = dev ? loadDev() : sanitize(null);
 
 // ---------------------------------------------------------------- 記録
-const COLS = ['t', 'h', 'hSmooth', 'dh', 'pitch', 'yaw', 'roll', 'tiltFB', 'tiltLR', 'face', 'faceValid', 'imu', 'relOver', 'absOver', 'relOn', 'absOn', 'shown', 'moving', 'phase', 'block', 'irisPx', 'ipdPx', 'inferenceMs'];
+const COLS = ['t', 'h', 'hSmooth', 'dh', 'pitch', 'yaw', 'roll', 'tiltFB', 'tiltLR', 'face', 'faceValid', 'imu', 'relOver', 'absOver', 'relOn', 'absOn', 'shown', 'moving', 'phase', 'block', 'irisPx', 'ipdPx', 'inferenceMs', 'level', 'density', 'opacity'];
 const PHASES = ['check', 'baseline', 'practice', 'task', 'questions', 'survey', 'other', 'waiting', 'filler'];
 const clock = { dateNowMs: Date.now(), perfNowMs: performance.now() };
 const rec = { frames: [], events: [], answers: [], reading: [], baselines: [], blocks: [], away: [], survey: null, started: false };
@@ -47,33 +47,61 @@ $('abort').onclick = async () => {
   if (yes) { log('abort'); rejectAbort(); } else { log('abort_cancelled'); applyOutput(); }
 };
 function checkRotate() { $('rotate').hidden = isPortrait() || !rec.started || S.ended; }
-addEventListener('resize', () => { checkRotate(); if (stim && S.taskOn) { fitStim(); S.still = false; } }); screen.orientation?.addEventListener?.('change', checkRotate);
+addEventListener('resize', () => { checkRotate(); if (stim && S.taskOn) { fitStim(); S.still = false; paintLayers(); } }); screen.orientation?.addEventListener?.('change', checkRotate);
 
 // ---------------------------------------------------------------- 刺激と帯（課題の文字の後ろ）
-let stim = null, lastDraw = 0;
+let stim = null, lastDraw = 0, layers = [];   // layers：段ごとの格子（0 は stim と同じ）。量連動のときだけ 3 枚、ほかは 1 枚
 const seed = (() => { let h = 0x811c9dc5; for (const c of pid || '') { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h || 1; })();
-const stimCfg = () => ({ mode: 'wheel', hub: 'down', R: 2, layout: 'grid', density: cfg.density, dmaxMm: cfg.dmaxMm, d0: 1, pxPerCm: 63, fov: 90, near: 0.4, far: 9, clearing: cfg.clearing });
+const levelDensity = i => [cfg.density, cfg.density1, cfg.density2][i];
+const stimCfg = (i = 0) => ({ mode: 'wheel', hub: 'down', R: 2, layout: 'grid', density: levelDensity(i), dmaxMm: cfg.dmaxMm, d0: 1, pxPerCm: 63, fov: 90, near: 0.4, far: 9, clearing: cfg.clearing });
 // 焦点距離を V1 の刺激の高さ（画面の高さ − 上下の帯。#v1area が V1 の CSS と同じ計算）から決め、見える範囲を V1 と同じにする。刺激は画面いっぱいに描く
 let fit = null;
 function fitStim() {
-  const H = $('stim').clientHeight, h1 = $('v1area').clientHeight || H; stim.cfg.fov = 2 * Math.atan(H / h1) * 180 / Math.PI; stim.resize();   // V1：縦 h1 px が 90°
+  const H = $('stim').clientHeight, h1 = $('v1area').clientHeight || H;
+  for (const s of layers) { s.cfg.fov = 2 * Math.atan(H / h1) * 180 / Math.PI; s.resize(); }   // V1：縦 h1 px が 90°
+  // 列の数が奇数の段は、点の列がカメラの真正面（左右の真ん中）を通ってしまうので、横に半目ずらす。偶数の段（段 0 は 14）と同じく、カメラが列と列の間を通る
+  for (const s of layers.slice(1)) if (s.space.perSide % 2) { s.w = s.w.slice(); for (let k = 0; k < s.w.length; k += 3) s.w[k] += s.space.spacing / 2; }
   fit = { canvasPx: [Math.round(stim.W), Math.round(stim.H)], v1HeightPx: h1, focalPx: r(stim.f, 1), fovVerticalDeg: r(stim.cfg.fov, 1), fovHorizontalDeg: r(2 * Math.atan(stim.W / 2 / stim.f) * 180 / Math.PI, 1) };
 }
 const omega = () => (cfg.direction === 'fall' ? 1 : -1) * cfg.omegaDegS;   // 符号つきの ω。V1 の dirFor と同じ
+// 量連動の段。now：いまの段、from：消えていく段（切り替えの間だけ）、want：行きたい段。1 段ずつ、切り替えが終わってから次へ
+const LV = { now: 0, from: null, t0: 0, want: 0, max: 0 };
+const resetLevel = () => Object.assign(LV, { now: 0, from: null, t0: 0, want: 0, max: 0 });
+function layerWeights(t) {
+  const w = [0, 0, 0], k = LV.from === null ? 1 : cfg.levelFadeSec > 0 ? Math.min(1, Math.max(0, t - LV.t0) / cfg.levelFadeSec / 1000) : 1;
+  if (k >= 1) LV.from = null; else w[LV.from] = 1 - k; w[LV.now] = k; return w;
+}
+function stepLevel(t) {
+  layerWeights(t); if (LV.from !== null || LV.want === LV.now) return false;
+  LV.from = LV.now; LV.now += Math.sign(LV.want - LV.now); LV.t0 = t; if (S.moving) LV.max = Math.max(LV.max, LV.now);
+  log('level', { from: LV.from, level: LV.now, want: LV.want, moving: S.moving, h: r(S.latest?.hs) }); return true;
+}
+// 格子の濃さを画面に反映し、記録用の値（濃さ・密度）を残す
+function paintLayers() {
+  const c = S.cond, base = CONDITIONS[c]?.idle ? (S.moving ? cfg.movingOpacity : cfg.idleOpacity) : 1, w = layerWeights(performance.now()); let den = 0;
+  ['stim', 'stim1', 'stim2'].forEach((id, i) => { const cv = $(id), on = S.visible && !!layers[i] && w[i] > 0; cv.style.visibility = on ? 'visible' : 'hidden'; cv.style.opacity = +(base * w[i]).toFixed(3); if (on) den += w[i] * layers[i].space.density; });
+  S.opacity = S.visible ? base : 0; S.density = den;
+}
 // 判定の状態から、いま出すものを決める。shown：帯か動く刺激が出ている／moving：点が動いている
 function applyOutput() {
   const on = S.taskOn && !S.paused && !document.hidden && !!S[cfg.method]?.on, c = S.cond;
   const shown = on && c !== 'none' && !!c ? 1 : 0, moving = shown && CONDITIONS[c].moving ? 1 : 0;
   $('notice').hidden = !(shown && c === 'notice');
-  const cv = $('stim'), visible = S.taskOn && !S.paused && (c === 'onset' || (c === 'appear' && moving));
-  S.visible = visible; cv.style.visibility = visible ? 'visible' : 'hidden'; cv.style.opacity = c === 'onset' ? (moving ? cfg.movingOpacity : cfg.idleOpacity) : 1;
-  if (shown !== S.shown) { S.shown = shown; S.moving = moving; log(shown ? 'stim_start' : 'stim_end', { condition: c, ...(CONDITIONS[c]?.moving ? { direction: cfg.direction, omegaDegS: omega() } : {}) }); if (shown && c === 'appear') lastDraw = 0; }
+  S.visible = S.taskOn && !S.paused && !!(CONDITIONS[c]?.idle || (c === 'appear' && moving));
+  if (shown !== S.shown) { S.shown = shown; S.moving = moving; if (shown) S.presented++; log(shown ? 'stim_start' : 'stim_end', { condition: c, ...(CONDITIONS[c]?.moving ? { direction: cfg.direction, omegaDegS: omega() } : {}) }); if (shown && c === 'appear') lastDraw = 0; }
+  if (!moving) LV.want = 0;   // 止まったら、いちばん粗い格子へ戻す
+  paintLayers();
 }
 let frameReq = 0;
 function drawLoop(t) {
   if (!S.taskOn) return; frameReq = requestAnimationFrame(drawLoop);
   const dt = lastDraw ? (t - lastDraw) / 1000 : 0; lastDraw = t;
-  if (stim && S.visible && (S.moving || !S.still)) { stim.draw(S.moving ? dt : 0, S.moving ? omega() : 0); S.still = !S.moving; }
+  if (!stim || !S.visible) return;
+  const stepped = S.cond === 'graded' && stepLevel(performance.now()); if (stepped) S.still = false;
+  if (LV.from !== null || stepped || S.fading) paintLayers(); S.fading = LV.from !== null;
+  if (!S.moving && S.still) return;
+  const theta = S.theta; for (const [i, s] of layers.entries()) if (i === LV.now || i === LV.from) { s.theta = theta; s.draw(S.moving ? dt : 0, S.moving ? omega() : 0); S.theta = s.theta; }   // どの段も同じカメラの動き
+  S.still = !S.moving;
 }
 
 // ---------------------------------------------------------------- フレームごとの判定と記録
@@ -85,6 +113,8 @@ function evaluate(t, hs) {
     log(e.type === 'on' ? 'judge_start' : 'judge_end', { method: k, active: k === cfg.method, h: r(hs), dh: r(dh), ...(e.type === 'on' ? { overMs: r(e.overMs, 0) } : { reason: e.reason, durationMs: r(e.durationMs, 0) }) });
   }
   applyOutput();
+  const over = cfg.method === 'abs' ? (hs === null ? null : hs - cfg.absOnDeg) : dh === null ? null : dh - cfg.relOnDeg;   // 出す角度を超えた量。見失っている間は、段をそのままにする
+  if (S.cond === 'graded' && S.moving && over !== null) LV.want = levelFor(cfg, over, LV.want);
 }
 function onFrame(f) {
   const seen = f.h !== null; let hs = null;
@@ -95,7 +125,8 @@ function onFrame(f) {
   const dh = hs !== null && S.h0 !== null ? hs - S.h0 : null;
   S.latest = { ...f, hs, dh }; S.collect?.push(f); S.watch?.(S.latest);
   if (rec.started) rec.frames.push([r(f.t, 1), r(f.h), r(hs), r(dh), r(f.pitch), r(f.yaw), r(f.roll), r(f.tiltFB), r(f.tiltLR), +f.face, +f.faceValid, f.imu,
-    dh === null ? null : +(dh >= cfg.relOnDeg), hs === null ? null : +(hs > cfg.absOnDeg), S.taskOn ? +S.rel.on : null, S.taskOn ? +S.abs.on : null, S.shown, S.moving, PHASES.indexOf(S.phase), S.block, r(f.irisPx), r(f.ipdPx), r(f.inferenceMs, 1)]);
+    dh === null ? null : +(dh >= cfg.relOnDeg), hs === null ? null : +(hs > cfg.absOnDeg), S.taskOn ? +S.rel.on : null, S.taskOn ? +S.abs.on : null, S.shown, S.moving, PHASES.indexOf(S.phase), S.block, r(f.irisPx), r(f.ipdPx), r(f.inferenceMs, 1), S.taskOn && S.cond === 'graded' ? LV.now : null, S.taskOn ? r(S.density, 3) : null, S.taskOn ? r(S.opacity) : null]);
+  if (rec.started) imuFrames[f.imu]++;
   debugView();
 }
 // フレームが来ないとき（カメラが止まったなど）も、最長の時間で必ず止める
@@ -114,7 +145,7 @@ function debugView() {
   if (!d.firstChild) d.append(el('span'), button('とばす', '', () => { log('dev_skip'); S.skip?.(); }));
   d.lastChild.hidden = !S.skip;
   const one = (k, name, on, off) => `${cfg.method === k ? '▶' : ''}${name}${on}/${off}° ${stateText(k)}`;
-  d.firstChild.textContent = `${S.cond ? CONDITIONS[S.cond].label : PHASE_NAME[S.phase] ?? S.phase} 残${S.remain === undefined ? '—' : Math.max(0, Math.ceil(S.remain / 1000))}秒 h${f(L.hs)} 基準${f(S.h0)} 差${f(L.dh)} スマホ${f(upright(L))}° ${sensor?.fps.toFixed(0) ?? '—'}回/秒${L.face ? '' : ' 顔なし'}${S.taskOn ? `\n${one('rel', '相対', cfg.relOnDeg, cfg.relOffDeg)}　${one('abs', '絶対', cfg.absOnDeg, cfg.absOffDeg)}` : ''}`;
+  d.firstChild.textContent = `${S.cond ? CONDITIONS[S.cond].label : PHASE_NAME[S.phase] ?? S.phase} 残${S.remain === undefined ? '—' : Math.max(0, Math.ceil(S.remain / 1000))}秒 ${sensor?.fps.toFixed(0) ?? '—'}回/秒${L.face ? '' : ' 顔なし'}\nh ${f(L.hs)}　顔の向き ${f(L.pitch)}　スマホの傾き ${f(L.tiltFB)}（立ち ${f(upright(L))}）　基準 ${f(S.h0)}　差 ${f(L.dh)}${S.taskOn && S.cond === 'graded' ? `\n段 ${LV.now}　密度 ${S.density.toFixed(2)}　濃さ ${S.opacity.toFixed(1)}` : ''}${S.taskOn ? `\n${one('rel', '相対', cfg.relOnDeg, cfg.relOffDeg)}　${one('abs', '絶対', cfg.absOnDeg, cfg.absOffDeg)}` : ''}`;
 }
 // スマホの画面が水平から何度立っているか（垂直 = 90°）
 const upright = f => f.tiltFB === null ? null : 90 - Math.abs(f.tiltFB);
@@ -161,7 +192,7 @@ function devPanel() {
   d.append(el('p', 'note', '向き：「起き上がる」＝点が奥へ遠ざかる（画面では、点が上から下へ流れる）。「前に倒れる」＝点が手前へ近づく（画面では、下から上へ流れる）。V1 の rise・fall と同じです。'));
   const t = el('textarea'); t.dataset.key = 'orders'; t.value = [1, 2, 3, 4].map(k => `${k}: ${cfg.orders[k].join(', ')}`).join('\n');
   t.onchange = () => { const o = {}; for (const m of t.value.matchAll(/^\s*([1-4])\s*[:：]\s*(.+)$/gm)) o[m[1]] = m[2].split(/[,、\s]+/).filter(Boolean); if (validOrders(o)) set('orders', o); else msg.textContent = '順番の書き方が正しくありません（保存していません）'; };
-  const l = el('label', 'wide', `条件の順番（いまの URL は order=${orderNo}）。none なし／notice 通知／appear 出現／onset 動き出し。1 つだけ書くと、その条件だけを試せます`); l.append(t);
+  const l = el('label', 'wide', `条件の順番（いまの URL は order=${orderNo}）。none なし／notice 通知／appear 出現／onset 動き出し／graded 量連動。1 つだけ書くと、その条件だけを試せます`); l.append(t);
   const out = button('いまの設定をコピー', '', async () => { const s = JSON.stringify(cfg, null, 1); try { await navigator.clipboard.writeText(s); msg.textContent = 'コピーしました'; } catch { prompt('コピーしてください', s); } });
   const reset = button('はじめの値に戻す', 'plain', () => { clearDev(); cfg = sanitize(null); d.replaceWith(devPanel()); });
   const row = el('div', 'row'); row.append(out, reset); d.append(el('h2', '', '順番'), l, msg, row); return d;
@@ -244,16 +275,16 @@ async function baseline(block) {
 }
 
 // ---------------------------------------------------------------- 4・5 課題
-let bank = null, gen = null;
+let bank = null, gen = null; const made = {};
 const usedKey = `posture-vection-lab.v2.used.${pid}`;
 const loadUsed = () => { if (isTest) return []; try { return JSON.parse(localStorage.getItem(usedKey) || '[]'); } catch { return []; } };
 const saveUsed = () => { if (!isTest) try { localStorage.setItem(usedKey, JSON.stringify([...bank.used].filter(id => !bank.practice.some(q => q.id === id)))); } catch { /* 読み込み直したときの重複を防ぐだけ */ } };
 async function runTask(block, cond, sec) {
   const away0 = rec.away.length;
-  S.block = block; S.cond = cond; S.rel = relTrigger(cfg); S.abs = absTrigger(cfg); S.buf = []; S.still = false;
+  S.block = block; S.cond = cond; S.rel = relTrigger(cfg); S.abs = absTrigger(cfg); S.buf = []; S.still = false; S.theta = 0; S.presented = 0; S.density = S.opacity = 0; resetLevel();
   $('screen').hidden = true; $('task').hidden = false; $('notice').textContent = cfg.noticeText;
   const moving = cond && CONDITIONS[cond].moving;
-  if (moving) { stim ??= new StimulusRenderer($('stim'), stimCfg(), seed); stim.cfg = { ...stim.cfg, ...stimCfg() }; stim.reset(); fitStim(); log('stim_fit', fit); }
+  if (moving) { layers = (cond === 'graded' ? ['stim', 'stim1', 'stim2'] : ['stim']).map((id, i) => made[id] ? Object.assign(made[id], { cfg: { ...made[id].cfg, ...stimCfg(i) } }) : (made[id] = new StimulusRenderer($(id), stimCfg(i), seed))); stim = layers[0]; for (const s of layers) s.reset(); fitStim(); log('stim_fit', { ...fit, levels: layers.map(s => ({ perSide: s.space.perSide, density: r(s.space.density, 3) })) }); } else layers = [];
   phase(block < 0 ? 'practice' : 'task'); S.taskOn = !!cond; S.shown = S.moving = 0; applyOutput();
   if (cond) { lastDraw = 0; frameReq = requestAnimationFrame(drawLoop); }
   log('task_start', { condition: cond, set: block < 0 ? 0 : bank.assign[block] ?? null, plannedSec: sec });
@@ -278,7 +309,7 @@ async function runTask(block, cond, sec) {
   try { while (!over) await until(item()); why = await done; }
   finally { clearInterval(timer); $('where').textContent = where; S.taskOn = false; cancelAnimationFrame(frameReq); applyOutput(); S.skip = null; S.remain = undefined; $('task').hidden = true; $('taskBody').replaceChildren(); }
   log('task_end', { condition: cond, reason: why, judged: cond ? { rel: S.rel.count, abs: S.abs.count } : null });
-  const sum = { counts: cond ? { rel: S.rel.count, abs: S.abs.count } : null, reason: why, taskSec: r((sec * 1000 - Math.max(0, left)) / 1000, 1), finishedAll: finishedAtSec !== null, finishedAtSec, byType: statsByType(rec.answers.filter(a => a.block === block && !a.filler)), filler: statsByType(rec.answers.filter(a => a.block === block && a.generated).map(a => ({ ...a, type: '全部' })))['全部'] ?? null, generatedByType: statsByType(rec.answers.filter(a => a.block === block && a.generated)), away: { count: rec.away.length - away0, ms: rec.away.slice(away0).reduce((a, x) => a + x.durationMs, 0) } }; S.cond = null; return sum;
+  const sum = { presented: S.presented, maxLevel: cond === 'graded' ? LV.max : null, counts: cond ? { rel: S.rel.count, abs: S.abs.count } : null, reason: why, taskSec: r((sec * 1000 - Math.max(0, left)) / 1000, 1), finishedAll: finishedAtSec !== null, finishedAtSec, byType: statsByType(rec.answers.filter(a => a.block === block && !a.filler)), filler: statsByType(rec.answers.filter(a => a.block === block && a.generated).map(a => ({ ...a, type: '全部' })))['全部'] ?? null, generatedByType: statsByType(rec.answers.filter(a => a.block === block && a.generated)), away: { count: rec.away.length - away0, ms: rec.away.slice(away0).reduce((a, x) => a + x.durationMs, 0) } }; S.cond = null; return sum;
 }
 
 // ---------------------------------------------------------------- 質問
@@ -308,32 +339,56 @@ async function blockQuestions(block, cond) {
   show(el('h1', '', '質問'), el('p', 'note', 'つまみを動かして答えてください。'), ...Object.values(items), msg, b); await until(p);
   const a = Object.fromEntries(Object.entries(items).map(([k, x]) => [k, x.value])); a.ms = r(performance.now() - t0, 0); log('block_questions', { condition: cond, ...a }); return a;
 }
+// 1 問 1 画面。選んだら次へ。options：[値, ボタンに入れる要素か文字, クラス]
+function askOne(title, options) {
+  return new Promise(ok => {
+    const g = el('div', 'recall'), t0 = performance.now(); let done = false;
+    for (const [v, body, cls] of options) { const b = button('', cls ?? '', () => { if (done) return; done = true; b.classList.add('on'); setTimeout(() => ok({ value: v, ms: r(performance.now() - t0, 0) }), 350); }); b.append(...(Array.isArray(body) ? body : [body])); g.append(b); }
+    show(el('h1', '', title), g);
+  });
+}
+const RECALL = [['prompted', '姿勢を直すきっかけになったのは、どれですか。', true], ['interfering', '問題を解くじゃまになったのは、どれですか。', false], ['keepUsing', 'ふだんスマホを使うときに出るとしたら、使い続けてもよいのはどれですか。', true]];
 async function survey() {
   S.block = -1; phase('survey'); $('where').textContent = '最後の質問'; const t0 = performance.now();
-  const conds = rec.blocks.map((x, i) => ({ ...x, i })), rank = [], box = el('div', 'item'), g = el('div', 'col'); let unsure = false;
-  const items = {}, ready = () => {}, [b, p, msg] = submit('次へ', () => [...(conds.length < 2 || unsure || rank.length === conds.length ? [] : [['ranking', `よかった順（${conds.length} つ全部を順に押すか、「分からない」）`, box]]), ...[['grip', '持ち方'], ['glasses', '眼鏡やコンタクトレンズ'], ['backrest', '背もたれ'], ['elbow', '机に肘']].filter(([k]) => items[k].value === null).map(([k, t]) => [k, t, items[k]])]);
-  const paint = () => { [...g.children].forEach((x, i) => { if (i < conds.length) { const k = rank.indexOf(i); x.textContent = `${k < 0 ? '　' : `${k + 1} 位`}　${i + 1} 回目：${CONDITIONS[conds[i].condition].rank}`; x.classList.toggle('on', k >= 0); } else x.classList.toggle('on', unsure); }); ready(); };
-  conds.forEach((_, i) => g.append(button('', '', () => { unsure = false; const k = rank.indexOf(i); if (k >= 0) rank.splice(k, 1); else rank.push(i); paint(); }))); g.append(button('分からない', '', () => { unsure = !unsure; rank.length = 0; paint(); }));
-  box.append(el('p', '', 'どの回がよかったですか。よかった順に押してください（もう一度押すと取り消せます）。'), g);
+  // はじめに持ち方など（姿勢の話が出る質問より前に答えてもらう）
+  const items = {}, ready = () => {}, [b, p, msg] = submit('次へ', () => [['grip', '持ち方'], ['glasses', '眼鏡やコンタクトレンズ'], ['backrest', '背もたれ'], ['elbow', '机に肘']].filter(([k]) => items[k].value === null).map(([k, t]) => [k, t, items[k]]));
   items.grip = choice('ふだん、スマホをどのように持って使いますか。', [['one', '片手で持ち、その手で操作する'], ['one_other', '片手で持ち、もう片方の手で操作する'], ['both', '両手で持つ'], ['desk', '机や台に置く'], ['lying', '寝ころんで使うことが多い'], ['other', 'その他']], ready);
   items.glasses = choice('いま、眼鏡やコンタクトレンズをつけていますか。', [['none', 'つけていない'], ['glasses', '眼鏡'], ['contacts', 'コンタクトレンズ']], ready);
   items.backrest = choice('実験中、背もたれに寄りかかりましたか。', [['no', 'いいえ'], ['sometimes', 'ときどき'], ['mostly', 'ほとんど']], ready);
   items.elbow = choice('実験中、机に肘をつきましたか。', [['no', 'いいえ'], ['sometimes', 'ときどき'], ['mostly', 'ほとんど']], ready);
   const free = el('div', 'item'), t = el('textarea'); t.rows = 4; t.maxLength = 1000; free.append(el('p', '', '気づいたこと、感じたことがあれば書いてください（なくてもかまいません）。'), t);
-  paint(); show(el('h1', '', '最後の質問'), ...(conds.length > 1 ? [box] : []), items.grip, items.glasses, items.backrest, items.elbow, free, msg, b); await until(p);
-  rec.survey = { ranking: unsure || conds.length < 2 ? null : rank.map(i => ({ block: conds[i].block, condition: conds[i].condition })), rankingUnsure: unsure, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, elbow: items.elbow.value, free: t.value, ms: r(performance.now() - t0, 0) }; log('survey');
+  show(el('h1', '', '最後の質問'), items.grip, items.glasses, items.backrest, items.elbow, free, msg, b); await until(p);
+  rec.survey = { ranking: null, rankingUnsure: null, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, elbow: items.elbow.value, free: t.value, prompted: null, interfering: null, keepUsing: null, relation: null, notPresented: [], ms: null };
+  // 条件を 1 つずつ選ぶ 3 問。姿勢が悪くならず一度も出なかった回は、本人が見ていないのでカードを出さない
+  const cards = rec.blocks.filter(x => x.condition === 'none' || x.presented > 0); rec.survey.notPresented = rec.blocks.filter(x => !cards.includes(x)).map(x => ({ block: x.block, condition: x.condition }));
+  if (rec.blocks.length > 1) for (const [key, title, withNone] of RECALL) {
+    const opts = cards.filter(x => withNone || x.condition !== 'none').map(x => { const pic = el('span'), text = el('span'); pic.innerHTML = CARD_FIGURE[x.condition]; text.append(el('b', '', CONDITIONS[x.condition].card), el('small', '', `${x.block + 1} 回目`)); return [x, [pic.firstChild, text]]; });
+    const a = await until(askOne(title, [...opts, ['none_apply', 'どれも当てはまらない', 'none'], ['not_remember', '覚えていない', 'none']])), hit = typeof a.value === 'object';
+    rec.survey[key] = { choice: hit ? 'block' : a.value, block: hit ? a.value.block : null, condition: hit ? a.value.condition : null, options: opts.map(([x]) => x.condition), ms: a.ms }; log('survey_answer', { key, ...rec.survey[key] });
+  }
+  const q = await until(askOne('点や文字が出るのと、自分の姿勢に関係があると気づきましたか。', [['yes', 'はい', 'none'], ['midway', '途中で気づいた', 'none'], ['no', 'いいえ', 'none']])); rec.survey.relation = q.value; rec.survey.relationMs = q.ms;
+  rec.survey.ms = r(performance.now() - t0, 0); log('survey');
 }
 
 // ---------------------------------------------------------------- 6 送信
 function payload(result) {
   return { app: 'posture-vection-lab/v2', version: VERSION, pid, test: isTest, dev, order: orderNo, sequence: cfg.orders[orderNo], result, createdAt: new Date(clock.dateNowMs).toISOString(), finishedAt: new Date().toISOString(), clock: { ...clock, note: '実際の時刻[ms] = dateNowMs + (t − perfNowMs)' },
-    config: cfg, configChanged: Object.keys(DEFAULTS).filter(k => JSON.stringify(DEFAULTS[k]) !== JSON.stringify(cfg[k])), stimulus: { version: STIM_VERSION, seed, pattern: `wheel_${cfg.direction}_low_grid（ホイール上部・格子・点少なめ・${cfg.direction === 'fall' ? '前に倒れる向き：点は手前へ近づき、画面では下から上へ流れる' : '起き上がる向き：点は奥へ遠ざかり、画面では上から下へ流れる'}）`, ...stimCfg(), direction: cfg.direction, omegaDegS: omega(), movingOpacity: cfg.movingOpacity, idleOpacity: cfg.idleOpacity, fit },
+    config: cfg, configChanged: Object.keys(DEFAULTS).filter(k => JSON.stringify(DEFAULTS[k]) !== JSON.stringify(cfg[k])), stimulus: { version: STIM_VERSION, seed, levels: [0, 1, 2].map(i => ({ level: i, overDeg: [0, cfg.level1Deg, cfg.level2Deg][i], density: levelDensity(i) })), pattern: `wheel_${cfg.direction}_low_grid（ホイール上部・格子・点少なめ・${cfg.direction === 'fall' ? '前に倒れる向き：点は手前へ近づき、画面では下から上へ流れる' : '起き上がる向き：点は奥へ遠ざかり、画面では上から下へ流れる'}）`, ...stimCfg(), direction: cfg.direction, omegaDegS: omega(), movingOpacity: cfg.movingOpacity, idleOpacity: cfg.idleOpacity, fit },
     judge: { h: '推定法②：頭の前傾（顔の向き＋スマホの傾き、重力基準、下向きが＋、度）。posture-lab の headInclinationRaw と同じ関数', smoothing: '判定には hSmooth（直前 smoothSec 秒の中央値）を使う', imu },
-    device: { userAgent: navigator.userAgent, platform: navigator.userAgentData?.platform ?? navigator.platform ?? null, model: deviceModel, language: navigator.language, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], devicePixelRatio, ...(sensorInfo ?? {}) },
+    device: { userAgent: navigator.userAgent, ...osBrowser(), imuSource: imuSource(), platform: navigator.userAgentData?.platform ?? navigator.platform ?? null, model: deviceModel, language: navigator.language, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], devicePixelRatio, ...(sensorInfo ?? {}) },
     questions: { version: qVersion, assignment: bank?.assign ?? null, exhausted: rec.blocks.some(b => b.finishedAll) }, baselines: rec.baselines, blocks: rec.blocks, survey: rec.survey, answers: rec.answers, away: { count: rec.away.length, totalMs: rec.away.reduce((a, x) => a + x.durationMs, 0), list: rec.away }, reading: rec.reading, events: rec.events, phases: PHASES, frameColumns: COLS, frames: rec.frames };
 }
 const imu = { ...IMU, codes: '0 なし／1 方向（deviceorientation）／2 加速度の重力成分' }; let qVersion = null, sensorInfo = null, deviceModel = null;
-navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']).then(x => { deviceModel = `${x.model || ''} ${x.platformVersion || ''}`.trim() || null; }).catch(() => {});
+// OS とブラウザ。userAgent から読む。Android の版は userAgentData で分かればそちら。iPhone の新しい Safari は OS の版を固定の値で名乗るので、Safari の版も見る
+const osBrowser = () => {
+  const u = navigator.userAgent, m = re => u.match(re)?.[1]?.replace(/_/g, '.') ?? null, ios = /iPhone|iPad|iPod/.test(u), and = /Android/.test(u);
+  const [name, version] = [['LINE', /Line\/([\d.]+)/], ['Edge', /Edg(?:A|iOS)?\/([\d.]+)/], ['Samsung Internet', /SamsungBrowser\/([\d.]+)/], ['Firefox', /(?:Firefox|FxiOS)\/([\d.]+)/], ['Chrome', /(?:Chrome|CriOS)\/([\d.]+)/], ['Safari', /Version\/([\d.]+)/]].map(([n, re]) => [n, m(re)]).find(x => x[1]) ?? [null, null];
+  return { os: { name: ios ? 'iOS' : and ? 'Android' : 'other', version: ios ? m(/OS ([\d_]+)/) : and ? osVersion ?? m(/Android ([\d.]+)/) : null, from: and && osVersion ? 'userAgentData' : 'userAgent' }, browser: { name, version } };
+};
+// 傾きをどこから取ったか（フレームの多いほう）
+const imuFrames = [0, 0, 0]; let osVersion = null;
+const imuSource = () => ({ main: imuFrames[1] + imuFrames[2] === 0 ? 'none' : imuFrames[1] >= imuFrames[2] ? 'deviceorientation' : 'accelerationIncludingGravity', frames: { none: imuFrames[0], deviceorientation: imuFrames[1], accelerationIncludingGravity: imuFrames[2] } });
+navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']).then(x => { osVersion = x.platformVersion || null; deviceModel = `${x.model || ''} ${x.platformVersion || ''}`.trim() || null; }).catch(() => {});
 // 本文は JSON（Content-Type は text/plain。事前の問い合わせ（CORS preflight）を起こさないため）。受け取り側は {"ok":true} を返すこと。返らなければ失敗として扱う
 async function post(text) {
   const c = new AbortController(), to = setTimeout(() => c.abort(), 40000);

@@ -1,4 +1,4 @@
-// 課題の問題（第 2 版）：ブロックと組の対応はランダム。ブロックの中の順番と選択肢の並びもランダム。ほかの組からは借りない（平行形式を崩さないため）
+// 課題の問題（第 4 版。5 組）：ブロックと組の対応はランダム。ブロックの中の順番と選択肢の並びもランダム。ほかの組からは借りない（平行形式を崩さないため）
 export function shuffle(a, rnd = Math.random) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 // 「確実に言えること」の問題は、選択肢の並びを変えない
 export const fixedChoices = q => q.choices.some(c => /確実|決まらない/.test(c));
