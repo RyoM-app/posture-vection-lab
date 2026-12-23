@@ -1,10 +1,10 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.4.0';
-import { relTrigger, absTrigger } from './trigger.js?v=0.4.0';
-import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.4.0';
-import * as store from './store.js?v=0.4.0';
-import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.4.0';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.4.0';
+import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.4.1';
+import { relTrigger, absTrigger } from './trigger.js?v=0.4.1';
+import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.4.1';
+import * as store from './store.js?v=0.4.1';
+import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.4.1';
+import { Sensor, isPortrait, IMU } from './sensor.js?v=0.4.1';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -138,7 +138,7 @@ async function consent() {
     card('概要', 'スマートフォンを使っているときの姿勢と、画面の表示についての実験です。画面の問題に答えていると、ときどき画面に何かが表示されることがあります。表示されても、気にせず問題を続けてください。どう反応してもかまいません。'),
     card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。背もたれのあるいすでは、背中を背もたれから離して、座面の前の方に座ってください。机に肘をつかず、スマホは手で持ってください。ソファーやベッドは使わないでください。'),
     card('問題の解き方', '電卓・メモ・ほかのアプリは使わず、頭の中で解いてください。分からない問題は、考え込まずに直感で選んでかまいません。正解の数で何かが決まることはありません。'),
-    card('記録するもの', 'カメラで顔の向きを、スマホのセンサーで傾きを測ります。映像は保存も送信もしません。記録するのは数値だけです。'),
+    card('記録するもの', 'カメラで顔の向きを、スマホのセンサーで傾きを測ります。映像は保存も送信もしません。記録するのは、顔とスマホの向きの数値、問題と質問への答え、機種の情報だけです。'),
     card('途中でやめるとき', '右上の「中止」でいつでもやめられます。気分が悪くなったらすぐにやめてください。'),
     el('p', 'note', '光や画面の動きで体調が悪くなったことがある人、いま体調の悪い人は、参加しないでください。'), b);
   show(...(dev ? [devPanel()] : []), box); await until(pressed);

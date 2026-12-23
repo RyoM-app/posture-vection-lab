@@ -1,4 +1,4 @@
-# V2 の記録の形式（v2-0.4.0）
+# V2 の記録の形式（v2-0.4.1）
 1 人 1 つの JSON。`t` はミリ秒で、実際の時刻は `clock.dateNowMs + (t − clock.perfNowMs)`。
 
 - `pid`、`test`（P99 なら true）、`dev`、`order`、`sequence`（条件の順番）、`version`
