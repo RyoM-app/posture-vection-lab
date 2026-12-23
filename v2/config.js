@@ -1,6 +1,6 @@
 // V2（オンライン実験）の設定。依頼：改修依頼_V2アプリ_オンライン実験_20261220、改修依頼_V2_P99試行の修正_20261222、改修依頼_V2_0.2.0試行の修正_20261222夜
 // 本番の値はこのファイルの DEFAULTS。&dev=1（P99 だけ）の設定パネルで変えた値は、その端末の中だけで使う。
-export const VERSION = 'v2-0.3.1';
+export const VERSION = 'v2-0.4.0';
 export const CONDITIONS = {
   none: { label: 'なし', rank: '何も出なかった回', moving: false },
   notice: { label: '通知', rank: '画面の上に文字の帯が出た回', moving: false },
@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
   holdSec: 1.5,           // 続いた時間（0.2.0：3 → 1.5）
   maxSec: 20,             // 1 回の最長
   restSec: 10,            // 最長で止めたあとの休み
-  gapSec: 10,             // 戻って止まったあと、次に出せるまで
+  gapSec: 0.5,            // 戻って止まったあと、次に出せるまで（0.4.0：10 → 0.5）。このほかに、続いた時間も 0 から数え直す
   smoothSec: 0.3,         // 判定に使う h は、直前この秒数の中央値（遅れはこの約半分）。0.2.0：0.5 → 0.3。生の値も記録する
   // 基準の姿勢（この状態が baselineSec 続くまで進めない）
   baseTiltMinDeg: 60,     // スマホの傾き：水平からこの角度以上立っている
@@ -35,7 +35,7 @@ export const DEFAULTS = Object.freeze({
   // そのほか
   minFps: 10, targetFps: 15, sicknessStop: 7,
   noticeText: '姿勢を直しましょう',
-  baselineText: 'カメラの調整をします。背もたれから離れて背筋を伸ばし、スマホを目の高さ近くまで上げてください。',
+  baselineText: 'カメラの調整をします。背もたれと机から離れて背筋を伸ばし、スマホを目の高さ近くまで上げてください。',
   questionsUrl: './questions.json',
   debug: true,            // 確認用の表示（&dev=1 のときだけ効く）
 });
@@ -45,7 +45,7 @@ export const FIELDS = [
     ['relOnDeg', '相対：出す角度（°以上）', 'number', 1, 60, 0.5], ['relOffDeg', '相対：止める角度（°以内）', 'number', 0, 60, 0.5],
     ['absOnDeg', '絶対：出す角度（°超）', 'number', 1, 80, 0.5], ['absOffDeg', '絶対：止める角度（°以下）', 'number', 0, 80, 0.5],
     ['holdSec', '続いた時間（秒）', 'number', 0, 30, 0.1], ['maxSec', '1 回の最長（秒）', 'number', 1, 240, 1],
-    ['restSec', '最長のあとの休み（秒）', 'number', 0, 120, 1], ['gapSec', '戻ったあと次に出せるまで（秒）', 'number', 0, 120, 1], ['smoothSec', 'h の平滑化の時定数（秒。直前この秒数の中央値）', 'number', 0, 3, 0.05]]],
+    ['restSec', '最長のあとの休み（秒）', 'number', 0, 120, 1], ['gapSec', '戻ったあと次に出せるまで（秒）', 'number', 0, 120, 0.1], ['smoothSec', 'h の平滑化の時定数（秒。直前この秒数の中央値）', 'number', 0, 3, 0.05]]],
   ['基準の姿勢', [['baseTiltMinDeg', 'スマホの傾き（水平から °以上）', 'number', 0, 90, 1], ['baseHeadMaxDeg', '頭の前傾（±° 以下）', 'number', 1, 90, 1], ['baseSpreadMaxDeg', '頭の動き（続く時間の中のばらつき ° 以内）', 'number', 0.5, 45, 0.5], ['baselineSec', '続く時間（秒）', 'number', 1, 30, 0.5], ['baseGraceSec', '数え直さない短い外れ（秒）', 'number', 0, 3, 0.1]]],
   ['時間', [['blockSec', '課題の長さ（秒）', 'number', 10, 900, 5], ['practiceSec', '練習の長さ（秒。0 でとばす）', 'number', 0, 300, 5]]],
   ['刺激', [['direction', '向き', 'select', [['rise', '起き上がる'], ['fall', '前に倒れる']]], ['omegaDegS', '速さ ω（°/秒）', 'number', 1, 60, 0.5], ['density', '点の密度（少なめ 0.5／多め 2）', 'number', 0.1, 4, 0.1], ['dmaxMm', '点の最大（mm）', 'number', 0.5, 5, 0.1], ['clearing', '中央の空き（0〜1）', 'number', 0, 1, 0.05],

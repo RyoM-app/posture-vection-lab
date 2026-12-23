@@ -27,11 +27,28 @@ export class TaskBank {
     return { q, set, perm: fixedChoices(q) ? idx : shuffle(idx, this.rnd) };
   }
 }
-// 予備の問題（filler）：組を解き終えたあとに出す、やさしい暗算（2 桁＋1 桁、2 桁−1 桁）。条件の比較には使わない
-export function filler(n, rnd = Math.random) {
-  const int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), plus = rnd() < 0.5, a = int(21, 89), b = int(2, 9), ans = plus ? a + b : a - b;
-  const near = shuffle([1, -1, 2, -2, 10, -10], rnd).slice(0, 3).map(d => ans + d), choices = shuffle([ans, ...near], rnd).map(String);
-  return { id: `F-${n}`, type: '予備', filler: true, text: '', q: `${a} ${plus ? '＋' : '−'} ${b} ＝ ？`, choices, answer: choices.indexOf(String(ans)) };
+// 組の 14 問を解き終えたあとに出す問題。第 3 版と同じ型・同じ数の範囲で、その場で作る（generated: true）。本番の 14 問とは分けて集計する
+// avoid：もう出した問題の文（第 3 版の問題も含む）。同じ問題は出さない
+const yen = n => `${n.toLocaleString('en-US')}円`, range = (a, b, d) => Array.from({ length: Math.floor((b - a) / d) + 1 }, (_, i) => a + i * d);
+const KINDS = {   // [種類, 文, 問い, 正解, 間違いの間隔, 表示]。null は作り直し（答えがきりのよい値にならない）
+  割引: p => { const a = p(range(1000, 5000, 500)), r = p([10, 20, 25, 30, 50]), v = a * (100 - r) / 100; return v % 50 ? null : ['計算', `定価 ${yen(a)} の品物を ${r}% 引きで買った。`, '支払った金額はいくらか。', v, 100, yen]; },
+  割合: p => { const a = p(range(100, 400, 50)), r = p([10, 20, 30, 40, 50]); return ['計算', `ある学年の ${a} 人のうち ${r}% が自転車で通学している。`, '自転車で通学しているのは何人か。', a * r / 100, 5, x => `${x}人`]; },
+  損益: p => { const a = p(range(600, 1500, 100)), r = p([20, 25, 30, 50]), v = a * (100 + r) / 100; return v % 10 ? null : ['計算', `原価 ${yen(a)} の品物に、原価の ${r}% の利益を見込んで定価をつけた。`, '定価はいくらか。', v, 50, yen]; },
+  速さ: p => { const a = p(range(6, 15, 1)), m = p([20, 30]); return ['計算', `${a} km の道のりを ${m} 分で走った。`, '平均の速さはどれか。', a * 60 / m, 3, x => `時速 ${x} km`]; },
+  精算: p => { const n = p([3, 4]), one = p(range(800, 2000, 100).filter(x => n * x >= 3000 && n * x <= 6000)), pre = p(range(100, one - 100, 100)); return ['計算', `${n} 人で ${yen(n * one)} の食事をし、同じ額ずつ払うことにした。A は先に ${yen(pre)} だけ出している。`, 'A はあといくら払えばよいか。', one - pre, 100, yen]; },
+  階差: p => { const v = [p(range(1, 9, 1))]; for (let i = 0, d = p([1, 2, 3, 4]); i < 5; i++) v.push(v[i] + d + i); return ['数列', `${v.slice(0, 5).join('、')}、（　）`, '（　）に入る数はどれか。', v[5], 1, String]; },
+  等比: p => { const r = p([2, 3]), n = 4, a = p(range(1, Math.floor(200 / r ** n), 1)), v = range(0, n, 1).map(i => a * r ** i); return ['数列', `${v.slice(0, n).join('、')}、（　）`, '（　）に入る数はどれか。', v[n], Math.max(1, Math.round(v[n] / (r === 2 ? 4 : 6))), String]; },
+};
+export class Generator {
+  constructor(avoid = [], rnd = Math.random) { this.avoid = new Set(avoid); this.rnd = rnd; this.deck = []; this.n = 0; }
+  next(block) {
+    if (!this.deck.length) this.deck = shuffle(Object.keys(KINDS), this.rnd);   // 7 つの型を 1 回ずつ、順番を入れ替えて出す
+    const kind = this.deck.pop(), pick = a => a[Math.floor(this.rnd() * a.length)]; let g = null;
+    for (let i = 0; i < 300; i++) { const x = KINDS[kind](pick); if (!x) continue; g = x; if (!this.avoid.has(x[1])) break; }
+    const [type, text, q, ans, step, fmt] = g; this.avoid.add(text);
+    const low = pick([0, 1, 2, 3].filter(k => ans - k * step > 0)), choices = [0, 1, 2, 3].map(i => fmt(ans + (i - low) * step));   // 正解の前後の近い値。正解が何番目に大きいかもランダム
+    return { id: `G-${block + 1}-${++this.n}`, type, kind, generated: true, text, q, choices, answer: low };
+  }
 }
 // 種類ごとの正答率と回答時間。answers は 1 ブロック分
 export function statsByType(answers) {

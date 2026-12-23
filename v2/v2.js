@@ -1,10 +1,10 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.3.1';
-import { relTrigger, absTrigger } from './trigger.js?v=0.3.1';
-import { TaskBank, checkQuestions, statsByType, filler } from './tasks.js?v=0.3.1';
-import * as store from './store.js?v=0.3.1';
-import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.3.1';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.3.1';
+import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders } from './config.js?v=0.4.0';
+import { relTrigger, absTrigger } from './trigger.js?v=0.4.0';
+import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.4.0';
+import * as store from './store.js?v=0.4.0';
+import { FIGURE, SEAT_FIGURE } from './figure.js?v=0.4.0';
+import { Sensor, isPortrait, IMU } from './sensor.js?v=0.4.0';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -136,7 +136,7 @@ async function consent() {
   box.append(el('h1', '', '姿勢と画面の表示についての実験'),
     card('所要時間', `途中で ${cfg.orders[orderNo].length} 回、短い質問があります。`, '約 30 分'),
     card('概要', 'スマートフォンを使っているときの姿勢と、画面の表示についての実験です。画面の問題に答えていると、ときどき画面に何かが表示されることがあります。表示されても、気にせず問題を続けてください。どう反応してもかまいません。'),
-    card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。背もたれのあるいすでは、背中を背もたれから離して、座面の前の方に座ってください。ソファーやベッドは使わないでください。'),
+    card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。背もたれのあるいすでは、背中を背もたれから離して、座面の前の方に座ってください。机に肘をつかず、スマホは手で持ってください。ソファーやベッドは使わないでください。'),
     card('問題の解き方', '電卓・メモ・ほかのアプリは使わず、頭の中で解いてください。分からない問題は、考え込まずに直感で選んでかまいません。正解の数で何かが決まることはありません。'),
     card('記録するもの', 'カメラで顔の向きを、スマホのセンサーで傾きを測ります。映像は保存も送信もしません。記録するのは数値だけです。'),
     card('途中でやめるとき', '右上の「中止」でいつでもやめられます。気分が悪くなったらすぐにやめてください。'),
@@ -172,7 +172,7 @@ async function startCheck() {
   let seated = false;
   for (;;) {
     const box = el('div'), info = el('p', 'note', '「開始」を押すと、カメラと動きのセンサーの許可を聞かれます。どちらも「許可」を押してください。');
-    let motion, b; const err = el('p', 'err'), lab = el('label', 'check item'), ck = el('input'), fig = el('div', 'figure seat'); err.setAttribute('role', 'alert'); fig.innerHTML = SEAT_FIGURE; ck.type = 'checkbox'; ck.id = 'seated'; ck.checked = seated; lab.append(ck, el('span', '', '背もたれに寄りかからずに座っています')); ck.onchange = () => { seated = ck.checked; if (seated) { err.textContent = ''; lab.classList.remove('miss'); } };
+    let motion, b; const err = el('p', 'err'), lab = el('label', 'check item'), ck = el('input'), fig = el('div', 'figure seat'); err.setAttribute('role', 'alert'); fig.innerHTML = SEAT_FIGURE; ck.type = 'checkbox'; ck.id = 'seated'; ck.checked = seated; lab.append(ck, el('span', '', '背もたれに寄りかからず、机に肘をつかずに座っています')); ck.onchange = () => { seated = ck.checked; if (seated) { err.textContent = ''; lab.classList.remove('miss'); } };
     const pressed = new Promise(ok => { b = button('開始', 'primary', () => { if (!seated) { err.textContent = '座り方を確かめて、チェックを入れてください。'; lab.classList.add('miss'); return; } b.disabled = true; motion = Sensor.askMotion(); say('動作を確認します。画面を見てください。'); ok(); }); });   // 許可は、押した処理の中で求める
     box.append(el('h1', '', '準備'), el('p', '', 'スマホを縦向きに持ち、顔が画面の正面にくるようにしてください。音が出ます。'), fig, lab, info, err, b); show(box); await until(pressed);
     rec.started = true; phase('check'); log('seated_confirmed'); checkRotate();
@@ -244,7 +244,7 @@ async function baseline(block) {
 }
 
 // ---------------------------------------------------------------- 4・5 課題
-let bank = null;
+let bank = null, gen = null;
 const usedKey = `posture-vection-lab.v2.used.${pid}`;
 const loadUsed = () => { if (isTest) return []; try { return JSON.parse(localStorage.getItem(usedKey) || '[]'); } catch { return []; } };
 const saveUsed = () => { if (!isTest) try { localStorage.setItem(usedKey, JSON.stringify([...bank.used].filter(id => !bank.practice.some(q => q.id === id)))); } catch { /* 読み込み直したときの重複を防ぐだけ */ } };
@@ -262,14 +262,14 @@ async function runTask(block, cond, sec) {
   let left = sec * 1000, prev = performance.now(), over = false, timer, finishedAtSec = null, stop; const done = new Promise(ok => { stop = ok;
     timer = setInterval(() => { const now = performance.now(), dt = now - prev; prev = now; if (!document.hidden && !S.paused && dt < 1500) left -= dt; S.remain = left; showLeft(); if (left <= 0) ok('time'); }, 100); S.skip = () => ok('skip');
   }).then(x => { over = true; return x; });
-  showLeft(); let fillers = 0; const item = async () => {   // 1 問。その組を解き終えたら、練習は終わり、ブロックは残りの時間、予備の問題（filler）を出し続ける
+  showLeft(); let fillers = 0; const item = async () => {   // 1 問。その組を解き終えたら、練習は終わり、ブロックは残りの時間、同じ型の問題をその場で作って出し続ける
     let got = bank.next(block); const box = el('div'), shownAt = performance.now();
     if (!got) {
       if (block < 0) { stop('all_answered'); await done; return; }
       if (!fillers) { finishedAtSec = r((sec * 1000 - left) / 1000, 1); log('questions_finished', { sec: finishedAtSec }); phase('filler'); }
-      const f = filler(`${block + 1}-${++fillers}`); got = { q: f, set: null, perm: f.choices.map((_, i) => i) };
+      fillers++; const q = gen.next(block); got = { q, set: null, perm: shuffle([0, 1, 2, 3]) };
     } else saveUsed();
-    const { q, set, perm } = got, row = { id: q.id, type: q.type, filler: !!q.filler, set, block, condition: cond, borrowed: false, order: perm, shownAt: r(shownAt, 1), answeredAt: null, choice: null, correct: null, ...(q.filler ? { q: q.q, choices: q.choices, answer: q.answer } : {}) }; rec.answers.push(row);
+    const { q, set, perm } = got, row = { id: q.id, type: q.type, filler: !!q.generated, generated: !!q.generated, set, block, condition: cond, borrowed: false, order: perm, shownAt: r(shownAt, 1), answeredAt: null, choice: null, correct: null, ...(q.generated ? { kind: q.kind, text: q.text, q: q.q, choices: q.choices, answer: q.answer } : {}) }; rec.answers.push(row);
     const mark = el('div', 'mark'), list = el('div', 'choices');
     const picked = new Promise(ok => { for (const i of perm) { const b = button(q.choices[i], '', () => { if (row.choice !== null || over) return; row.answeredAt = r(performance.now(), 1); row.choice = i; row.correct = i === q.answer; b.classList.add('sel'); if (row.correct) mark.textContent = '○'; setTimeout(ok, 450); }); b.dataset.i = i; list.append(b); } });
     if (q.text) box.append(el('p', '', q.text)); box.append(el('p', 'q', q.q), list, mark); $('taskBody').replaceChildren(box); $('taskBody').scrollTop = 0; await Promise.race([picked, done]);
@@ -278,7 +278,7 @@ async function runTask(block, cond, sec) {
   try { while (!over) await until(item()); why = await done; }
   finally { clearInterval(timer); $('where').textContent = where; S.taskOn = false; cancelAnimationFrame(frameReq); applyOutput(); S.skip = null; S.remain = undefined; $('task').hidden = true; $('taskBody').replaceChildren(); }
   log('task_end', { condition: cond, reason: why, judged: cond ? { rel: S.rel.count, abs: S.abs.count } : null });
-  const sum = { counts: cond ? { rel: S.rel.count, abs: S.abs.count } : null, reason: why, taskSec: r((sec * 1000 - Math.max(0, left)) / 1000, 1), finishedAll: finishedAtSec !== null, finishedAtSec, byType: statsByType(rec.answers.filter(a => a.block === block && !a.filler)), filler: statsByType(rec.answers.filter(a => a.block === block && a.filler))['予備'] ?? null, away: { count: rec.away.length - away0, ms: rec.away.slice(away0).reduce((a, x) => a + x.durationMs, 0) } }; S.cond = null; return sum;
+  const sum = { counts: cond ? { rel: S.rel.count, abs: S.abs.count } : null, reason: why, taskSec: r((sec * 1000 - Math.max(0, left)) / 1000, 1), finishedAll: finishedAtSec !== null, finishedAtSec, byType: statsByType(rec.answers.filter(a => a.block === block && !a.filler)), filler: statsByType(rec.answers.filter(a => a.block === block && a.generated).map(a => ({ ...a, type: '全部' })))['全部'] ?? null, generatedByType: statsByType(rec.answers.filter(a => a.block === block && a.generated)), away: { count: rec.away.length - away0, ms: rec.away.slice(away0).reduce((a, x) => a + x.durationMs, 0) } }; S.cond = null; return sum;
 }
 
 // ---------------------------------------------------------------- 質問
@@ -311,16 +311,17 @@ async function blockQuestions(block, cond) {
 async function survey() {
   S.block = -1; phase('survey'); $('where').textContent = '最後の質問'; const t0 = performance.now();
   const conds = rec.blocks.map((x, i) => ({ ...x, i })), rank = [], box = el('div', 'item'), g = el('div', 'col'); let unsure = false;
-  const items = {}, ready = () => {}, [b, p, msg] = submit('次へ', () => [...(conds.length < 2 || unsure || rank.length === conds.length ? [] : [['ranking', `よかった順（${conds.length} つ全部を順に押すか、「分からない」）`, box]]), ...[['grip', '持ち方'], ['glasses', '眼鏡やコンタクトレンズ'], ['backrest', '背もたれ']].filter(([k]) => items[k].value === null).map(([k, t]) => [k, t, items[k]])]);
+  const items = {}, ready = () => {}, [b, p, msg] = submit('次へ', () => [...(conds.length < 2 || unsure || rank.length === conds.length ? [] : [['ranking', `よかった順（${conds.length} つ全部を順に押すか、「分からない」）`, box]]), ...[['grip', '持ち方'], ['glasses', '眼鏡やコンタクトレンズ'], ['backrest', '背もたれ'], ['elbow', '机に肘']].filter(([k]) => items[k].value === null).map(([k, t]) => [k, t, items[k]])]);
   const paint = () => { [...g.children].forEach((x, i) => { if (i < conds.length) { const k = rank.indexOf(i); x.textContent = `${k < 0 ? '　' : `${k + 1} 位`}　${i + 1} 回目：${CONDITIONS[conds[i].condition].rank}`; x.classList.toggle('on', k >= 0); } else x.classList.toggle('on', unsure); }); ready(); };
   conds.forEach((_, i) => g.append(button('', '', () => { unsure = false; const k = rank.indexOf(i); if (k >= 0) rank.splice(k, 1); else rank.push(i); paint(); }))); g.append(button('分からない', '', () => { unsure = !unsure; rank.length = 0; paint(); }));
   box.append(el('p', '', 'どの回がよかったですか。よかった順に押してください（もう一度押すと取り消せます）。'), g);
   items.grip = choice('ふだん、スマホをどのように持って使いますか。', [['one', '片手で持ち、その手で操作する'], ['one_other', '片手で持ち、もう片方の手で操作する'], ['both', '両手で持つ'], ['desk', '机や台に置く'], ['lying', '寝ころんで使うことが多い'], ['other', 'その他']], ready);
   items.glasses = choice('いま、眼鏡やコンタクトレンズをつけていますか。', [['none', 'つけていない'], ['glasses', '眼鏡'], ['contacts', 'コンタクトレンズ']], ready);
   items.backrest = choice('実験中、背もたれに寄りかかりましたか。', [['no', 'いいえ'], ['sometimes', 'ときどき'], ['mostly', 'ほとんど']], ready);
+  items.elbow = choice('実験中、机に肘をつきましたか。', [['no', 'いいえ'], ['sometimes', 'ときどき'], ['mostly', 'ほとんど']], ready);
   const free = el('div', 'item'), t = el('textarea'); t.rows = 4; t.maxLength = 1000; free.append(el('p', '', '気づいたこと、感じたことがあれば書いてください（なくてもかまいません）。'), t);
-  paint(); show(el('h1', '', '最後の質問'), ...(conds.length > 1 ? [box] : []), items.grip, items.glasses, items.backrest, free, msg, b); await until(p);
-  rec.survey = { ranking: unsure || conds.length < 2 ? null : rank.map(i => ({ block: conds[i].block, condition: conds[i].condition })), rankingUnsure: unsure, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, free: t.value, ms: r(performance.now() - t0, 0) }; log('survey');
+  paint(); show(el('h1', '', '最後の質問'), ...(conds.length > 1 ? [box] : []), items.grip, items.glasses, items.backrest, items.elbow, free, msg, b); await until(p);
+  rec.survey = { ranking: unsure || conds.length < 2 ? null : rank.map(i => ({ block: conds[i].block, condition: conds[i].condition })), rankingUnsure: unsure, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, elbow: items.elbow.value, free: t.value, ms: r(performance.now() - t0, 0) }; log('survey');
 }
 
 // ---------------------------------------------------------------- 6 送信
@@ -346,7 +347,7 @@ async function snapshot(why, result = 'in_progress') {
   try { await store.put({ id: runId, pid, name: fileName, text, finished: result !== 'in_progress', result, startedAt: clock.dateNowMs, blocks: rec.blocks.length, updatedAt: Date.now() }); log('stored', { why, bytes: text.length }); } catch (e) { log('store_failed', { why, message: String(e?.message || e) }); }
   return text;
 }
-// 「送る」と「ファイルを保存」の画面。どちらも最初から押せる。送れなければ自動で保存に切り替える。戻り値：sent｜saved｜later
+// 「結果を送信」と「ファイルを保存」の画面。どちらも最初から押せる。送れなければ自動で保存に切り替える。戻り値：sent｜saved｜later
 function deliver(name, text, { title, lead, auto = false, later = null }) {
   return new Promise(ok => {
     let sending = false, ended = false; const end = x => { if (!ended) { ended = true; ok(x); } }, msg = el('p', 'note gap'), extra = el('div'); msg.setAttribute('role', 'status');
@@ -361,9 +362,9 @@ function deliver(name, text, { title, lead, auto = false, later = null }) {
       sending = true; sendB.textContent = '送っています…'; let err = null;
       for (let i = 1; i <= 3 && !ended; i++) { msg.textContent = i > 1 ? `画面を閉じないでください。送り直しています（${i}/3）` : '画面を閉じないでください。'; try { await post(text); err = null; break; } catch (e) { err = e; if (i < 3) await sleep(1500 * i); } }
       if (ended) return; sending = false; if (!err) { end('sent'); return; }
-      sendB.textContent = 'もう一度送る'; await save('送れませんでした。ファイルに保存します。');
+      sendB.textContent = 'もう一度送信'; await save('送れませんでした。ファイルに保存します。');
     };
-    const sendB = button('送る', 'primary', send), saveB = button('ファイルを保存', sendUrl ? 'primary second' : 'primary', () => save(''));
+    const sendB = button('結果を送信', 'primary', send), saveB = button('ファイルを保存', sendUrl ? 'primary second' : 'primary', () => save(''));
     show(el('h1', '', title), el('p', '', lead), ...(sendUrl ? [sendB] : []), saveB, msg, extra, ...(later ? [button(later, 'plain wide', () => end('later'))] : [])); if (auto && sendUrl) send();
   });
 }
@@ -378,7 +379,7 @@ async function finish(result) {
   addEventListener('beforeunload', warnLeave); show(el('p', 'center', '記録をまとめています…'));
   const text = await snapshot('end', result); window.__v2.text = text; sensor?.close(); wake?.release?.().catch?.(() => {}); try { speechSynthesis.cancel(); } catch { /* なくてよい */ }
   const early = result === 'aborted' || result.startsWith('check_failed');   // 送って終わると伝えて押してもらったので、すぐ送り始める
-  const how = await deliver(fileName, text, { title: early ? (sendUrl ? '記録を送ります' : '記録を保存してください') : 'あと少しです', lead: `まだ画面を閉じないでください。${sendUrl ? '「送る」を押すと、記録を送って終わります。' : '「ファイルを保存」を押してください（iPhone は「"ファイル"に保存」を選ぶ）。'}`, auto: early });
+  const how = await deliver(fileName, text, { title: early ? (sendUrl ? '記録を送ります' : '記録を保存してください') : 'あと少しです', lead: `まだ画面を閉じないでください。${sendUrl ? '「結果を送信」を押すと、記録を送って終わります。' : '「ファイルを保存」を押してください（iPhone は「"ファイル"に保存」を選ぶ）。'}`, auto: early });
   await store.remove(runId).catch(() => {}); removeEventListener('beforeunload', warnLeave); thanks(how, !result.startsWith('check_failed'));
 }
 // 前に途中で閉じた・送れていない記録。戻り値：true なら、ここで終わり（最後まで終えた人）
@@ -401,7 +402,7 @@ async function main() {
     await consent();
     // 問題
     try { const j = async u => { const x = await fetch(u, { cache: 'no-cache' }); if (!x.ok) throw Error(`HTTP ${x.status}`); return x.json(); };
-      const q = checkQuestions(await until(j(cfg.questionsUrl))); qVersion = q.version ?? null; bank = new TaskBank(q, loadUsed());
+      const q = checkQuestions(await until(j(cfg.questionsUrl))); qVersion = q.version ?? null; bank = new TaskBank(q, loadUsed()); gen = new Generator(q.sets.flatMap(s => s.items.map(x => x.text)));
     } catch (e) { if (e === ABORT) throw e; $('abort').hidden = true; show(el('h1', '', '問題を読み込めませんでした'), el('p', 'err', String(e.message || e)), el('p', '', '通信の状態を確かめて、ページを読み込み直してください。')); return; }
     await startCheck();
     const seq = cfg.orders[orderNo];
