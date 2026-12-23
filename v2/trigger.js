@@ -20,5 +20,5 @@ export class Trigger {
   }
   stop(t, reason, rest) { const durationMs = t - this.since; this.on = false; this.until = t + rest * 1000; if (reason === 'recovered') this.overMs = 0; return { type: 'off', reason, durationMs }; }
 }
-export const relTrigger = c => new Trigger({ onDeg: c.relOnDeg, offDeg: c.relOffDeg, strict: false, holdSec: c.holdSec, maxSec: c.maxSec, restSec: c.restSec, gapSec: c.gapSec });
+export const relTrigger = c => new Trigger({ onDeg: c.relOnDeg, offDeg: c.relOffDeg, strict: true, holdSec: c.holdSec, maxSec: c.maxSec, restSec: c.restSec, gapSec: c.gapSec });
 export const absTrigger = c => new Trigger({ onDeg: c.absOnDeg, offDeg: c.absOffDeg, strict: true, holdSec: c.holdSec, maxSec: c.maxSec, restSec: c.restSec, gapSec: c.gapSec });

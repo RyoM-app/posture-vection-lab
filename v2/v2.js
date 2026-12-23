@@ -1,10 +1,10 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.5.0';
-import { relTrigger, absTrigger } from './trigger.js?v=0.5.0';
-import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.5.0';
-import * as store from './store.js?v=0.5.0';
-import { FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.5.0';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.5.0';
+import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.6.0';
+import { relTrigger, absTrigger } from './trigger.js?v=0.6.0';
+import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.6.0';
+import * as store from './store.js?v=0.6.0';
+import { FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.6.0';
+import { Sensor, isPortrait, IMU } from './sensor.js?v=0.6.0';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,7 +35,7 @@ window.__v2 = { rec, S, get cfg() { return cfg; } };   // 動作確認用（値�
 // ---------------------------------------------------------------- 画面
 const ABORT = Symbol('abort'); let rejectAbort = () => {}, aborted = new Promise((_, ng) => { rejectAbort = () => ng(ABORT); }); aborted.catch(() => {});
 const until = p => Promise.race([p, aborted]);   // どこで待っていても「中止」で抜ける
-function show(...nodes) { $('task').hidden = true; $('screen').hidden = false; $('screen').replaceChildren(...nodes); scrollTo(0, 0); }
+function show(...nodes) { $('task').hidden = true; $('screen').hidden = false; $('screen').replaceChildren(...nodes, el('p', 'ver', VERSION)); scrollTo(0, 0); }
 const press = (text, cls = 'primary') => { let b; const p = new Promise(ok => { b = button(text, cls, () => { b.disabled = true; ok(); }); }); return [b, p]; };
 function say(text) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; speechSynthesis.speak(u); } catch { /* 音声が使えない端末では文字だけ */ } }
 function ask(text, yes, no) { return new Promise(ok => { $('dialogText').textContent = text; $('dialogYes').textContent = yes; $('dialogNo').textContent = no; $('dialog').hidden = false; const f = v => () => { $('dialog').hidden = true; ok(v); }; $('dialogYes').onclick = f(true); $('dialogNo').onclick = f(false); }); }
@@ -125,7 +125,7 @@ function onFrame(f) {
   const dh = hs !== null && S.h0 !== null ? hs - S.h0 : null;
   S.latest = { ...f, hs, dh }; S.collect?.push(f); S.watch?.(S.latest);
   if (rec.started) rec.frames.push([r(f.t, 1), r(f.h), r(hs), r(dh), r(f.pitch), r(f.yaw), r(f.roll), r(f.tiltFB), r(f.tiltLR), +f.face, +f.faceValid, f.imu,
-    dh === null ? null : +(dh >= cfg.relOnDeg), hs === null ? null : +(hs > cfg.absOnDeg), S.taskOn ? +S.rel.on : null, S.taskOn ? +S.abs.on : null, S.shown, S.moving, PHASES.indexOf(S.phase), S.block, r(f.irisPx), r(f.ipdPx), r(f.inferenceMs, 1), S.taskOn && S.cond === 'graded' ? LV.now : null, S.taskOn ? r(S.density, 3) : null, S.taskOn ? r(S.opacity) : null]);
+    dh === null ? null : +(dh > cfg.relOnDeg), hs === null ? null : +(hs > cfg.absOnDeg), S.taskOn ? +S.rel.on : null, S.taskOn ? +S.abs.on : null, S.shown, S.moving, PHASES.indexOf(S.phase), S.block, r(f.irisPx), r(f.ipdPx), r(f.inferenceMs, 1), S.taskOn && S.cond === 'graded' ? LV.now : null, S.taskOn ? r(S.density, 3) : null, S.taskOn ? r(S.opacity) : null]);
   if (rec.started) imuFrames[f.imu]++;
   debugView();
 }
@@ -165,7 +165,7 @@ async function consent() {
   $('where').textContent = '';
   const [b, pressed] = press('同意して始める'), box = el('div');
   box.append(el('h1', '', '姿勢と画面の表示についての実験'),
-    card('所要時間', `途中で ${cfg.orders[orderNo].length} 回、短い質問があります。`, '約 30 分'),
+    card('所要時間', `途中で ${cfg.orders[orderNo].length} 回、短い質問があります。`, '約 25〜30 分'),
     card('概要', 'スマートフォンを使っているときの姿勢と、画面の表示についての実験です。画面の問題に答えていると、ときどき画面に何かが表示されることがあります。表示されても、気にせず問題を続けてください。どう反応してもかまいません。'),
     card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。背もたれのあるいすでは、背中を背もたれから離して、座面の前の方に座ってください。机に肘をつかず、スマホは手で持ってください。ソファーやベッドは使わないでください。'),
     card('問題の解き方', '電卓・メモ・ほかのアプリは使わず、頭の中で解いてください。分からない問題は、考え込まずに直感で選んでかまいません。正解の数で何かが決まることはありません。'),
@@ -333,18 +333,19 @@ function submit(text, missing) {
 async function blockQuestions(block, cond) {
   phase('questions'); const t0 = performance.now(), items = {}, names = { noticed: '気づいたか', selfMotion: '動いている感じ', interference: 'じゃまになったか', sickness: '気分の悪さ' }, [b, p, msg] = submit('次へ', () => Object.entries(items).filter(([, x]) => x.value === null).map(([k, x]) => [k, names[k], x])), ready = () => {};
   items.noticed = choice('問題を解いているあいだに、画面に何か出たり動いたりしたことに気づきましたか。', [[true, 'はい'], [false, 'いいえ']], ready);
-  items.selfMotion = slider('自分が動いているように感じましたか。', '0 まったく', '10 とても強く', ready);
+  if (CONDITIONS[cond].moving) items.selfMotion = slider('点の動きを見ているとき、自分の体が動いているように感じましたか。', '0 まったく感じなかった', '10 はっきり感じた', ready);   // 点が動く条件だけ（0.6.0）
   items.interference = slider('問題を解くじゃまになりましたか。', '0 まったく', '10 とても', ready);
   items.sickness = slider('いま、気分の悪さはどのくらいですか。', '0 まったくない', '10 とても悪い', ready);
   show(el('h1', '', '質問'), el('p', 'note', 'つまみを動かして答えてください。'), ...Object.values(items), msg, b); await until(p);
-  const a = Object.fromEntries(Object.entries(items).map(([k, x]) => [k, x.value])); a.ms = r(performance.now() - t0, 0); log('block_questions', { condition: cond, ...a }); return a;
+  const a = Object.fromEntries(Object.entries(items).map(([k, x]) => [k, x.value])); a.selfMotion ??= null; a.ms = r(performance.now() - t0, 0); log('block_questions', { condition: cond, ...a }); return a;
 }
-// 1 問 1 画面。選んだら次へ。options：[値, ボタンに入れる要素か文字, クラス]
-function askOne(title, options) {
+// 1 問 1 画面。選んだら次へ。options：[値, ボタンに入れる要素か文字, クラス]。back：「戻る」を出す（戻り値の value は BACK）。now：前に選んだ答え
+const BACK = Symbol('back');
+function askOne(title, options, { back = false, now = null } = {}) {
   return new Promise(ok => {
-    const g = el('div', 'recall'), t0 = performance.now(); let done = false;
-    for (const [v, body, cls] of options) { const b = button('', cls ?? '', () => { if (done) return; done = true; b.classList.add('on'); setTimeout(() => ok({ value: v, ms: r(performance.now() - t0, 0) }), 350); }); b.append(...(Array.isArray(body) ? body : [body])); g.append(b); }
-    show(el('h1', '', title), g);
+    const g = el('div', 'recall'), t0 = performance.now(), end = (v, ms) => { if (done) return; done = true; setTimeout(() => ok({ value: v, ms: r(performance.now() - t0, 0) }), ms); }; let done = false;
+    for (const [v, body, cls] of options) { const b = button('', cls ?? '', () => { if (done) return; for (const x of g.children) x.classList.toggle('on', x === b); end(v, 350); }); if (v === now) b.classList.add('on'); b.append(...(Array.isArray(body) ? body : [body])); g.append(b); }
+    show(el('h1', 'ask', title), g, ...(back ? [button('戻る', 'plain back', () => end(BACK, 0))] : []));
   });
 }
 const RECALL = [['prompted', '姿勢を直すきっかけになったのは、どれですか。', true], ['interfering', '問題を解くじゃまになったのは、どれですか。', false], ['keepUsing', 'ふだんスマホを使うときに出るとしたら、使い続けてもよいのはどれですか。', true]];
@@ -358,15 +359,24 @@ async function survey() {
   items.elbow = choice('実験中、机に肘をつきましたか。', [['no', 'いいえ'], ['sometimes', 'ときどき'], ['mostly', 'ほとんど']], ready);
   const free = el('div', 'item'), t = el('textarea'); t.rows = 4; t.maxLength = 1000; free.append(el('p', '', '気づいたこと、感じたことがあれば書いてください（なくてもかまいません）。'), t);
   show(el('h1', '', '最後の質問'), items.grip, items.glasses, items.backrest, items.elbow, free, msg, b); await until(p);
-  rec.survey = { ranking: null, rankingUnsure: null, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, elbow: items.elbow.value, free: t.value, prompted: null, interfering: null, keepUsing: null, relation: null, notPresented: [], ms: null };
+  rec.survey = { ranking: null, rankingUnsure: null, grip: items.grip.value, glasses: items.glasses.value, backrest: items.backrest.value, elbow: items.elbow.value, free: t.value, rule: null, prompted: null, interfering: null, keepUsing: null, relation: null, notPresented: [], ms: null };
+  // きまりを感じたか。姿勢の話が出る 3 問より前に聞く。あとから変えられないよう、3 問からここへは戻れない
+  const q = await until(askOne('実験中、点や文字が出るタイミングに、何かきまりがあると感じましたか。', [['yes', 'はい', 'none'], ['midway', '途中から感じた', 'none'], ['no', 'いいえ', 'none']])); rec.survey.rule = { choice: q.value, text: null, ms: q.ms };
+  if (q.value !== 'no') { const x = el('textarea'), [n, np] = press('次へ'); x.rows = 4; x.maxLength = 1000; x.id = 'ruleText'; show(el('h1', 'ask', 'どんなきまりだと思いましたか。'), el('p', 'note', '書かなくてもかまいません。'), x, n); await until(np); rec.survey.rule.text = x.value; }
+  log('survey_answer', { key: 'rule', ...rec.survey.rule });
   // 条件を 1 つずつ選ぶ 3 問。姿勢が悪くならず一度も出なかった回は、本人が見ていないのでカードを出さない
   const cards = rec.blocks.filter(x => x.condition === 'none' || x.presented > 0); rec.survey.notPresented = rec.blocks.filter(x => !cards.includes(x)).map(x => ({ block: x.block, condition: x.condition }));
-  if (rec.blocks.length > 1) for (const [key, title, withNone] of RECALL) {
-    const opts = cards.filter(x => withNone || x.condition !== 'none').map(x => { const pic = el('span'), text = el('span'); pic.innerHTML = CARD_FIGURE[x.condition]; text.append(el('b', '', CONDITIONS[x.condition].card), el('small', '', `${x.block + 1} 回目`)); return [x, [pic.firstChild, text]]; });
-    const a = await until(askOne(title, [...opts, ['none_apply', 'どれも当てはまらない', 'none'], ['not_remember', '覚えていない', 'none']])), hit = typeof a.value === 'object';
-    rec.survey[key] = { choice: hit ? 'block' : a.value, block: hit ? a.value.block : null, condition: hit ? a.value.condition : null, options: opts.map(([x]) => x.condition), ms: a.ms }; log('survey_answer', { key, ...rec.survey[key] });
+  if (rec.blocks.length > 1) for (let k = 0, chosen = [], times = [0, 0, 0]; k <= RECALL.length;) {
+    if (k === RECALL.length) {   // 3 問目も直せるように、終わりの前に 1 画面はさむ
+      const [n, np] = press('次へ'); let bk; const bp = new Promise(ok => { bk = button('戻る', 'plain back', () => ok(BACK)); }); show(el('h1', 'ask', '質問は以上です'), el('p', '', '答えを直すときは「戻る」を、よければ「次へ」を押してください。'), n, bk);
+      if (await until(Promise.race([np, bp])) === BACK) { k--; continue; } break;
+    }
+    const [key, title, withNone] = RECALL[k], opts = cards.filter(x => withNone || x.condition !== 'none').map(x => { const pic = el('span'), text = el('span'); pic.innerHTML = CARD_FIGURE[x.condition]; text.append(el('b', '', CONDITIONS[x.condition].card), el('small', '', `${x.block + 1} 回目`)); return [x, [pic.firstChild, text]]; });
+    const a = await until(askOne(title, [...opts, ['none_apply', 'どれも当てはまらない', 'none'], ['not_remember', '覚えていない', 'none']], { back: k > 0, now: chosen[k] ?? null }));
+    if (a.value === BACK) { log('survey_back', { key }); k--; continue; }
+    const hit = typeof a.value === 'object'; chosen[k] = a.value; times[k]++;
+    rec.survey[key] = { choice: hit ? 'block' : a.value, block: hit ? a.value.block : null, condition: hit ? a.value.condition : null, options: opts.map(([x]) => x.condition), answeredTimes: times[k], ms: a.ms }; log('survey_answer', { key, ...rec.survey[key] }); k++;
   }
-  const q = await until(askOne('点や文字が出るのと、自分の姿勢に関係があると気づきましたか。', [['yes', 'はい', 'none'], ['midway', '途中で気づいた', 'none'], ['no', 'いいえ', 'none']])); rec.survey.relation = q.value; rec.survey.relationMs = q.ms;
   rec.survey.ms = r(performance.now() - t0, 0); log('survey');
 }
 
