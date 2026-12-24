@@ -3,7 +3,7 @@
 //   idle → on：v が onDeg 以上（strict なら超）の時間が holdSec 続き、休みが終わっている
 //   on → idle：v が offDeg 以下（strict なら未満。reason recovered、次まで gapSec）／maxSec たった（reason max、次まで restSec。見失っていても止める）
 //   休みの間も「続いた時間」は数えるので、休みが終わってもまだ悪ければすぐ出す
-export const FILE_VERSION = 'v2-0.8.0';   // 読み込んだファイルの版がそろっているかを、始めに index.html が確かめる
+export const FILE_VERSION = 'v2-0.8.1';   // 読み込んだファイルの版がそろっているかを、始めに index.html が確かめる
 export class Trigger {
   constructor(c) { this.c = c; this.reset(); }
   reset() { this.on = false; this.overMs = 0; this.since = null; this.until = -Infinity; this.last = null; this.over = false; this.count = 0; }

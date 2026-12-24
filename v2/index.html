@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#10151d">
 <title>姿勢と画面の表示についての実験</title>
-<link rel="stylesheet" href="v2.css?v=0.8.0"></head>
+<link rel="stylesheet" href="v2.css?v=0.8.1"></head>
 <body>
 <header><span id="where"></span><button id="abort" type="button">中止</button></header>
 <main id="screen" aria-live="polite"><p class="center">読み込んでいます…</p></main>
@@ -20,7 +20,7 @@
 // 読み込んだファイルの版がそろっているかを確かめてから始める（0.7.0。古いファイルが混ざって動いたため）
 // 1 version.json（必ず通信で取る）とこのページの版　2 各ファイルの中身の版（no-cache で取り、ブラウザに残った古い中身もここで新しくなる）　3 実際に動いた版
 // そろっていなければ 2 回まで開き直す。だめなら始めない
-const PAGE = 'v2-0.8.0', Q = '?v=0.8.0', FILES = ['v2.js', 'config.js', 'trigger.js', 'tasks.js', 'store.js', 'figure.js', 'sensor.js', 'v2.css'];
+const PAGE = 'v2-0.8.1', Q = '?v=0.8.1', FILES = ['v2.js', 'config.js', 'trigger.js', 'tasks.js', 'store.js', 'figure.js', 'sensor.js', 'v2.css'];
 const url = new URL(location.href), tries = Math.min(2, parseInt(url.searchParams.get('reload'), 10) || 0), main = document.getElementById('screen'), wait = ms => new Promise(r => setTimeout(r, ms));
 const get = async (u, cache) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const x = await fetch(u, { cache, signal: c.signal }); if (!x.ok) throw Error(`HTTP ${x.status}`); return await x.text(); } finally { clearTimeout(t); } };
 const reopen = n => { url.searchParams.set('reload', `${n}-${Date.now()}`); location.replace(url); };
