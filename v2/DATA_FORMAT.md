@@ -1,7 +1,8 @@
-# V2 の記録の形式（v2-0.6.0）
+# V2 の記録の形式（v2-0.7.0）
 1 人 1 つの JSON。`t` はミリ秒で、実際の時刻は `clock.dateNowMs + (t − clock.perfNowMs)`。
 
 - `pid`、`test`（P99 なら true）、`dev`、`order`、`sequence`（条件の順番）、`version`
+- `files`（0.7.0 から）：実際に動いた各ファイルの版（`v2.js`・`config.js` など。`version` と同じになる）。`latest`：サーバーの `version.json` の版（取れなければ null）、`reloads`：古い版が見つかって開き直した回数、`shared`：V1 と共用のファイル（`stimulus2.js` は中の版、`requested` は読み込みに使った番号。比べてはいない）
 - `result`：`completed`／`aborted`（中止）／`sickness_stop`／`check_failed:<理由>`／`error`／`interrupted`（途中で閉じ、あとで取り出した記録。`recoveredAt` つき）
 - `config`：使った設定の全部。`configChanged`：はじめの値と違う項目
 - `device`：0.5.0 から `os`（iPhone の Safari は OS の版を固定の値で名乗ることがあるので、`browser.version` も見る）、`browser`、`imuSource`（`main`：傾きを deviceorientation と加速度の重力成分のどちらから取ったか。`frames`：フレーム数）。ブラウザ（`userAgent`）、機種（分かる端末だけ）、画面、カメラ、`focalPx`（**校正していない仮の値**。`focalSource` に明記）

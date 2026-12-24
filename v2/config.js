@@ -1,6 +1,7 @@
-// V2（オンライン実験）の設定。依頼：改修依頼_V2アプリ_オンライン実験_20261220、改修依頼_V2_P99試行の修正_20261222、改修依頼_V2_0.2.0試行の修正_20261222夜、改修依頼_V2_条件と質問の見直し_20261223、改修依頼_V2_0.5.0のあと_20261223夜
+// V2（オンライン実験）の設定。依頼：改修依頼_V2アプリ_オンライン実験_20261220、改修依頼_V2_P99試行の修正_20261222、改修依頼_V2_0.2.0試行の修正_20261222夜、改修依頼_V2_条件と質問の見直し_20261223、改修依頼_V2_0.5.0のあと_20261223夜、改修依頼_V2_0.6.0のあと_20261224
 // 本番の値はこのファイルの DEFAULTS。&dev=1（P99 だけ）の設定パネルで変えた値は、その端末の中だけで使う。
-export const VERSION = 'v2-0.6.0';
+export const FILE_VERSION = 'v2-0.7.0';   // 読み込んだファイルの版がそろっているかを、始めに index.html が確かめる
+export const VERSION = FILE_VERSION;
 export const CONDITIONS = {
   // card：最後の質問のカードの一言。idle：良い姿勢の間も、薄い点が止まって見えている
   none: { label: 'なし', card: '何も出なかった', moving: false },
@@ -35,7 +36,7 @@ export const DEFAULTS = Object.freeze({
   // 向き rise：ω < 0。カメラが後ろへ下がりながら上を向く＝点は奥へ遠ざかり、画面では上から下へ流れる。fall はその逆。V1 の rise・fall と同じ符号
   direction: 'rise', omegaDegS: 15, clearing: 0.6, dmaxMm: 2, density: 0.5, idleOpacity: 0.3, movingOpacity: 1,
   // 量連動：出す角度（方式に合わせて absOnDeg か relOnDeg）を超えた量で、格子の目を細かくする。段 0 は density。1 辺 18 m の中の列は 14・18・21（約 1.3 倍・1.5 倍）
-  level1Deg: 3, level2Deg: 6, density1: 1, density2: 1.6,
+  level1Deg: 4, level2Deg: 8, density1: 1, density2: 1.6,   // 0.7.0：境目 3°・6° → 4°・8°（出てすぐ段 2 に上がり、段 1 がほとんど見えなかったため）
   levelFadeSec: 0.4,      // 段の切り替え（今の格子を消しながら、新しい格子を出す）
   levelHystDeg: 1,        // 段を下げるのは、境目よりこの角度だけ戻ってから（境目で行き来しないように）
   // そのほか

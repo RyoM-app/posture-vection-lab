@@ -1,4 +1,5 @@
 // 基準の姿勢の図（横から見た人。いすに座り、背筋を伸ばし、スマホを目の高さ近くに立てて持つ）
+export const FILE_VERSION = 'v2-0.7.0';   // 読み込んだファイルの版がそろっているかを、始めに index.html が確かめる
 export const FIGURE = `<svg viewBox="0 0 284 204" role="img" aria-label="背筋を伸ばして座り、スマホを目の高さ近くまで上げて立てて持つ図" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path d="M52 92V198M52 148H112M108 148V198" stroke="#56677d" stroke-width="6"/>
 <path d="M78 138V80" stroke="#dfe6ee" stroke-width="24"/><path d="M80 138H132V194H146" stroke="#dfe6ee" stroke-width="17"/>

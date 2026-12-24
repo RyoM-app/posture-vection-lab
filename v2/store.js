@@ -1,4 +1,5 @@
 // 記録を端末の中（IndexedDB）に一時保存する。送信か保存が終わったら消す。使えない端末でも、実験は止めない（すべて時間切れつき）
+export const FILE_VERSION = 'v2-0.7.0';   // 読み込んだファイルの版がそろっているかを、始めに index.html が確かめる
 const NAME = 'posture-vection-lab-v2', limit = (p, ms) => Promise.race([p, new Promise((_, ng) => setTimeout(() => ng(Error('端末の一時保存が返ってきません')), ms))]);
 let db = null, queue = Promise.resolve();
 const open = () => db ??= new Promise((ok, ng) => { const q = indexedDB.open(NAME, 1); q.onupgradeneeded = () => q.result.createObjectStore('runs', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); }).catch(e => { db = null; throw e; });

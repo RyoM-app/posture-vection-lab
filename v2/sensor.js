@@ -1,6 +1,7 @@
 // カメラ・顔・傾き。h（推定法②）の計算は posture-lab と同じ関数（../geometry.js）を使い、手順も posture-lab の headInclinationRaw に合わせる：
 //   h ＝ 顔の向き（MediaPipe の行列の法線）とスマホの重力の向きから求めた、頭の前傾（下向きが＋、重力基準）。距離も k も使わない。
 // 映像は推定に渡すだけで、保存も送信もしない。
+export const FILE_VERSION = 'v2-0.7.0';   // 読み込んだファイルの版がそろっているかを、始めに index.html が確かめる
 import { rad, deg, faceRotation, headInclinationFromUp, measureIris, upFromOrientation, upFromGravity } from '../geometry.js?v=0.17.0';
 const MP = '1.0.1', BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP}`;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';

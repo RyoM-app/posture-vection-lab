@@ -1,11 +1,16 @@
 // V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.6.0';
-import { relTrigger, absTrigger } from './trigger.js?v=0.6.0';
-import { TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.6.0';
-import * as store from './store.js?v=0.6.0';
-import { FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.6.0';
-import { Sensor, isPortrait, IMU } from './sensor.js?v=0.6.0';
+import { FILE_VERSION as V_CONFIG, VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.7.0';
+import { FILE_VERSION as V_TRIGGER, relTrigger, absTrigger } from './trigger.js?v=0.7.0';
+import { FILE_VERSION as V_TASKS, TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.7.0';
+import * as store from './store.js?v=0.7.0';
+import { FILE_VERSION as V_FIGURE, FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.7.0';
+import { FILE_VERSION as V_SENSOR, Sensor, isPortrait, IMU } from './sensor.js?v=0.7.0';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
+
+export const FILE_VERSION = 'v2-0.7.0';
+// 実際に動いているファイルの版（index.html が確かめ、記録にも残す）
+export const fileVersions = () => ({ 'v2.js': FILE_VERSION, 'config.js': V_CONFIG, 'trigger.js': V_TRIGGER, 'tasks.js': V_TASKS, 'store.js': store.FILE_VERSION, 'figure.js': V_FIGURE, 'sensor.js': V_SENSOR, 'v2.css': getComputedStyle(document.documentElement).getPropertyValue('--file-version').replace(/["'\s]/g, '') || null });
+let loaded = null;   // index.html の版と、確かめた結果
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
 const median = a => { const b = a.filter(Number.isFinite).sort((x, y) => x - y), n = b.length; return n ? (b[(n - 1) >> 1] + b[n >> 1]) / 2 : null; };
@@ -382,7 +387,7 @@ async function survey() {
 
 // ---------------------------------------------------------------- 6 送信
 function payload(result) {
-  return { app: 'posture-vection-lab/v2', version: VERSION, pid, test: isTest, dev, order: orderNo, sequence: cfg.orders[orderNo], result, createdAt: new Date(clock.dateNowMs).toISOString(), finishedAt: new Date().toISOString(), clock: { ...clock, note: '実際の時刻[ms] = dateNowMs + (t − perfNowMs)' },
+  return { app: 'posture-vection-lab/v2', version: VERSION, files: { ...loaded, ...fileVersions(), shared: { 'stimulus2.js': STIM_VERSION, requested: '0.17.0' } }, pid, test: isTest, dev, order: orderNo, sequence: cfg.orders[orderNo], result, createdAt: new Date(clock.dateNowMs).toISOString(), finishedAt: new Date().toISOString(), clock: { ...clock, note: '実際の時刻[ms] = dateNowMs + (t − perfNowMs)' },
     config: cfg, configChanged: Object.keys(DEFAULTS).filter(k => JSON.stringify(DEFAULTS[k]) !== JSON.stringify(cfg[k])), stimulus: { version: STIM_VERSION, seed, levels: [0, 1, 2].map(i => ({ level: i, overDeg: [0, cfg.level1Deg, cfg.level2Deg][i], density: levelDensity(i) })), pattern: `wheel_${cfg.direction}_low_grid（ホイール上部・格子・点少なめ・${cfg.direction === 'fall' ? '前に倒れる向き：点は手前へ近づき、画面では下から上へ流れる' : '起き上がる向き：点は奥へ遠ざかり、画面では上から下へ流れる'}）`, ...stimCfg(), direction: cfg.direction, omegaDegS: omega(), movingOpacity: cfg.movingOpacity, idleOpacity: cfg.idleOpacity, fit },
     judge: { h: '推定法②：頭の前傾（顔の向き＋スマホの傾き、重力基準、下向きが＋、度）。posture-lab の headInclinationRaw と同じ関数', smoothing: '判定には hSmooth（直前 smoothSec 秒の中央値）を使う', imu },
     device: { userAgent: navigator.userAgent, ...osBrowser(), imuSource: imuSource(), platform: navigator.userAgentData?.platform ?? navigator.platform ?? null, model: deviceModel, language: navigator.language, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], devicePixelRatio, ...(sensorInfo ?? {}) },
@@ -491,4 +496,5 @@ async function main() {
   }
   await finish(result);
 }
-main();
+// 版がそろっていることを確かめてから、index.html が呼ぶ
+export function start(info) { loaded = info; return main(); }

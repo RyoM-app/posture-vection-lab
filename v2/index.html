@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#10151d">
 <title>姿勢と画面の表示についての実験</title>
-<link rel="stylesheet" href="v2.css?v=0.6.0"></head>
+<link rel="stylesheet" href="v2.css?v=0.7.0"></head>
 <body>
 <header><span id="where"></span><button id="abort" type="button">中止</button></header>
 <main id="screen" aria-live="polite"><p class="center">読み込んでいます…</p></main>
@@ -16,5 +16,31 @@
 <div id="dialog" hidden><div><p id="dialogText"></p><button id="dialogNo" class="primary" type="button"></button><button id="dialogYes" class="plain" type="button"></button></div></div>
 <aside id="debug" hidden></aside>
 <script src="../save-gate.js?v=0.17.0"></script>
-<script type="module" src="v2.js?v=0.6.0"></script>
+<script type="module">
+// 読み込んだファイルの版がそろっているかを確かめてから始める（0.7.0。古いファイルが混ざって動いたため）
+// 1 version.json（必ず通信で取る）とこのページの版　2 各ファイルの中身の版（no-cache で取り、ブラウザに残った古い中身もここで新しくなる）　3 実際に動いた版
+// そろっていなければ 2 回まで開き直す。だめなら始めない
+const PAGE = 'v2-0.7.0', Q = '?v=0.7.0', FILES = ['v2.js', 'config.js', 'trigger.js', 'tasks.js', 'store.js', 'figure.js', 'sensor.js', 'v2.css'];
+const url = new URL(location.href), tries = Math.min(2, parseInt(url.searchParams.get('reload'), 10) || 0), main = document.getElementById('screen'), wait = ms => new Promise(r => setTimeout(r, ms));
+const get = async (u, cache) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const x = await fetch(u, { cache, signal: c.signal }); if (!x.ok) throw Error(`HTTP ${x.status}`); return await x.text(); } finally { clearTimeout(t); } };
+const reopen = n => { url.searchParams.set('reload', `${n}-${Date.now()}`); location.replace(url); };
+const say = (...t) => main.replaceChildren(...t.map(x => { const p = document.createElement('p'); p.className = 'center'; p.textContent = x; return p; }));
+async function stale(why) {
+  console.warn('版がそろっていません', why); document.getElementById('abort').hidden = true;
+  if (tries < 2) { say('古い版が残っています。読み込み直します'); await Promise.all([...FILES.map(f => get(f + Q, 'reload').catch(() => {})), wait(1500)]); reopen(tries + 1); return; }
+  say('新しい版を読み込めませんでした。', '通信の状態を確かめ、10 分ほど待ってから、下のボタンを押してください。');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.textContent = 'もう一度読み込む'; b.onclick = () => reopen(1); main.append(b);
+}
+async function boot() {
+  let latest = null; try { latest = JSON.parse(await get(`version.json?t=${Date.now()}`, 'no-store')).version ?? null; } catch { /* 取れなければ、このページの版とだけ比べる */ }
+  if (latest && latest !== PAGE) return stale({ page: PAGE, latest });
+  const found = await Promise.all(FILES.map(f => get(f + Q, 'no-cache').then(t => t.match(/file[-_]version\s*[:=]\s*'([^']+)'/i)?.[1] ?? 'なし', () => null)));   // null：通信の失敗（次の読み込みで分かる）
+  if (found.some(v => v !== null && v !== PAGE)) return stale(Object.fromEntries(FILES.map((f, i) => [f, found[i]])));
+  let app; try { app = await import(`./v2.js${Q}`); } catch (e) { return stale(String(e)); }
+  const run = app.fileVersions(); if (Object.values(run).some(v => v !== PAGE)) return stale(run);
+  if (url.searchParams.has('reload')) { url.searchParams.delete('reload'); history.replaceState(null, '', url); }
+  app.start({ 'index.html': PAGE, latest, reloads: tries });
+}
+boot();
+</script>
 </body></html>
