@@ -5,3 +5,5 @@
 !passages_R-*.json
 # V2：課題の問題はアプリの一部なので入れる
 !v2/questions.json
+# V2：配っている版の番号（始めに版がそろっているかを確かめる）
+!v2/version.json
