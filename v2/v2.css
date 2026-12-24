@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--file-version:'v2-0.7.0';--head:calc(52px + env(safe-area-inset-top))}
+:root{--file-version:'v2-0.8.0';--head:calc(52px + env(safe-area-inset-top))}
 html,body{margin:0;height:100%;background:#10151d;color:#f5f6f8;font:17px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 [hidden]{display:none!important}
 header{position:fixed;z-index:20;top:0;left:0;right:0;height:var(--head);padding:env(safe-area-inset-top) 12px 0 16px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}

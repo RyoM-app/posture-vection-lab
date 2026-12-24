@@ -1,13 +1,13 @@
-// V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）
-import { FILE_VERSION as V_CONFIG, VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.7.0';
-import { FILE_VERSION as V_TRIGGER, relTrigger, absTrigger } from './trigger.js?v=0.7.0';
-import { FILE_VERSION as V_TASKS, TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.7.0';
-import * as store from './store.js?v=0.7.0';
-import { FILE_VERSION as V_FIGURE, FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.7.0';
-import { FILE_VERSION as V_SENSOR, Sensor, isPortrait, IMU } from './sensor.js?v=0.7.0';
+// V2：オンライン実験（被験者が自分のスマホで一人で行う）。URL：?pid=…&order=1〜4&send=https://…（P99 だけ &dev=1）。広く配る入り口：?open=1&send=…（番号は自動、order はなければくじ）
+import { FILE_VERSION as V_CONFIG, VERSION, CONDITIONS, DEFAULTS, FIELDS, loadDev, saveDev, clearDev, sanitize, validOrders, levelFor } from './config.js?v=0.8.0';
+import { FILE_VERSION as V_TRIGGER, relTrigger, absTrigger } from './trigger.js?v=0.8.0';
+import { FILE_VERSION as V_TASKS, TaskBank, checkQuestions, statsByType, shuffle, Generator } from './tasks.js?v=0.8.0';
+import * as store from './store.js?v=0.8.0';
+import { FILE_VERSION as V_FIGURE, FIGURE, SEAT_FIGURE, CARD_FIGURE } from './figure.js?v=0.8.0';
+import { FILE_VERSION as V_SENSOR, Sensor, isPortrait, IMU } from './sensor.js?v=0.8.0';
 import { StimulusRenderer, STIM_VERSION } from '../stimulus2.js?v=0.17.0';
 
-export const FILE_VERSION = 'v2-0.7.0';
+export const FILE_VERSION = 'v2-0.8.0';
 // 実際に動いているファイルの版（index.html が確かめ、記録にも残す）
 export const fileVersions = () => ({ 'v2.js': FILE_VERSION, 'config.js': V_CONFIG, 'trigger.js': V_TRIGGER, 'tasks.js': V_TASKS, 'store.js': store.FILE_VERSION, 'figure.js': V_FIGURE, 'sensor.js': V_SENSOR, 'v2.css': getComputedStyle(document.documentElement).getPropertyValue('--file-version').replace(/["'\s]/g, '') || null });
 let loaded = null;   // index.html の版と、確かめた結果
@@ -20,8 +20,16 @@ const r = (x, d = 2) => typeof x === 'number' && Number.isFinite(x) ? +x.toFixed
 
 // ---------------------------------------------------------------- URL
 const Q = new URLSearchParams(location.search);
-const pid = /^[A-Za-z0-9_-]{1,24}$/.test(Q.get('pid') || '') ? Q.get('pid') : null;
-const orderNo = ['1', '2', '3', '4'].includes(Q.get('order')) ? Number(Q.get('order')) : null;
+// 広く配る入り口（0.8.0）：pid がなく open=1 のとき。番号とくじの order は、同じ端末で開き直したときは同じものを使う（名前を入れたときに端末へ保存）
+const OPEN_KEY = 'posture-vection-lab.v2.open', open = !Q.has('pid') && Q.get('open') === '1';
+const pick = n => { const a = new Uint32Array(1), top = 2 ** 32 - 2 ** 32 % n; do crypto.getRandomValues(a); while (a[0] >= top); return a[0] % n; };   // 0〜n−1。どれも同じ確率
+const ticket = (() => {
+  if (!open) return null; let x = null; try { x = JSON.parse(localStorage.getItem(OPEN_KEY)); } catch { /* 使えない端末では毎回新しい番号 */ }
+  if (x && /^F-[A-Z0-9]{6}$/.test(x.pid) && [1, 2, 3, 4].includes(x.order)) return { pid: x.pid, order: x.order, name: typeof x.name === 'string' ? x.name.slice(0, 20) : '', returning: true };
+  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return { pid: 'F-' + Array.from({ length: 6 }, () => L[pick(L.length)]).join(''), order: 1 + pick(4), name: '', returning: false };   // 読み違えやすい I・O・0・1 は使わない
+})();
+const pid = open ? ticket.pid : /^[A-Za-z0-9_-]{1,24}$/.test(Q.get('pid') || '') ? Q.get('pid') : null;
+const orderNo = open && !Q.has('order') ? ticket.order : ['1', '2', '3', '4'].includes(Q.get('order')) ? Number(Q.get('order')) : null;
 const isTest = pid === 'P99', dev = isTest && Q.get('dev') === '1';
 const local = h => h === 'localhost' || h === '127.0.0.1';
 const sendUrl = (() => { try { const u = new URL(Q.get('send')); return u.protocol === 'https:' || (u.protocol === 'http:' && local(u.hostname) && local(location.hostname)) ? u.href : null; } catch { return null; } })();
@@ -166,6 +174,13 @@ document.addEventListener('visibilitychange', async () => {
 
 // ---------------------------------------------------------------- 1 説明と同意
 const card = (title, text, big) => { const c = el('section', 'card'); c.append(el('h2', '', title)); if (big) c.append(el('p', 'cardBig', big)); c.append(el('p', '', text)); return c; };
+// 広く配る入り口だけ：名前を入れてもらう
+async function askName() {
+  $('where').textContent = ''; const i = el('input'), err = el('p', 'err'), form = el('form'), b = el('button', 'primary', '次へ'), l = el('label'); i.type = 'text'; i.id = 'nickname'; i.setAttribute('aria-label', '名前'); i.maxLength = 20; i.autocomplete = 'off'; i.value = ticket.name; l.append(i); b.type = 'submit'; form.noValidate = true;
+  const p = new Promise(ok => { form.onsubmit = e => { e.preventDefault(); const v = i.value.trim(); if (!v) { err.textContent = '名前を入力してください。'; i.focus(); return; } b.disabled = true; i.blur(); ok(v); }; });
+  form.append(l, err, b); show(el('h1', '', '名前を入力してください'), form);
+  ticket.name = await until(p); try { localStorage.setItem(OPEN_KEY, JSON.stringify({ pid: ticket.pid, order: ticket.order, name: ticket.name })); } catch { /* 保存できなくても続ける */ }
+}
 async function consent() {
   $('where').textContent = '';
   const [b, pressed] = press('同意して始める'), box = el('div');
@@ -174,7 +189,7 @@ async function consent() {
     card('概要', 'スマートフォンを使っているときの姿勢と、画面の表示についての実験です。画面の問題に答えていると、ときどき画面に何かが表示されることがあります。表示されても、気にせず問題を続けてください。どう反応してもかまいません。'),
     card('実験環境', '自分のスマホで、いすに座って行います。明るい部屋で、顔に強い光が当たらない場所を選んでください。眼鏡・コンタクトはふだんどおりで構いません。背もたれのあるいすでは、背中を背もたれから離して、座面の前の方に座ってください。机に肘をつかず、スマホは手で持ってください。ソファーやベッドは使わないでください。'),
     card('問題の解き方', '電卓・メモ・ほかのアプリは使わず、頭の中で解いてください。分からない問題は、考え込まずに直感で選んでかまいません。正解の数で何かが決まることはありません。'),
-    card('記録するもの', 'カメラで顔の向きを、スマホのセンサーで傾きを測ります。映像は保存も送信もしません。記録するのは、顔とスマホの向きの数値、問題と質問への答え、機種の情報だけです。'),
+    card('記録するもの', `カメラで顔の向きを、スマホのセンサーで傾きを測ります。映像は保存も送信もしません。記録するのは、${open ? '名前、' : ''}顔とスマホの向きの数値、問題と質問への答え、機種の情報だけです。`),
     card('途中でやめるとき', '右上の「中止」でいつでもやめられます。気分が悪くなったらすぐにやめてください。'),
     el('p', 'note', '光や画面の動きで体調が悪くなったことがある人、いま体調の悪い人は、参加しないでください。'), b);
   show(...(dev ? [devPanel()] : []), box); await until(pressed);
@@ -387,7 +402,7 @@ async function survey() {
 
 // ---------------------------------------------------------------- 6 送信
 function payload(result) {
-  return { app: 'posture-vection-lab/v2', version: VERSION, files: { ...loaded, ...fileVersions(), shared: { 'stimulus2.js': STIM_VERSION, requested: '0.17.0' } }, pid, test: isTest, dev, order: orderNo, sequence: cfg.orders[orderNo], result, createdAt: new Date(clock.dateNowMs).toISOString(), finishedAt: new Date().toISOString(), clock: { ...clock, note: '実際の時刻[ms] = dateNowMs + (t − perfNowMs)' },
+  return { app: 'posture-vection-lab/v2', version: VERSION, files: { ...loaded, ...fileVersions(), shared: { 'stimulus2.js': STIM_VERSION, requested: '0.17.0' } }, pid, nickname: open ? ticket.name : null, entry: { mode: open ? 'open' : 'link', autoPid: open, orderFrom: open && !Q.has('order') ? 'lottery' : 'url', returning: open ? ticket.returning : null }, test: isTest, dev, order: orderNo, sequence: cfg.orders[orderNo], result, createdAt: new Date(clock.dateNowMs).toISOString(), finishedAt: new Date().toISOString(), clock: { ...clock, note: '実際の時刻[ms] = dateNowMs + (t − perfNowMs)' },
     config: cfg, configChanged: Object.keys(DEFAULTS).filter(k => JSON.stringify(DEFAULTS[k]) !== JSON.stringify(cfg[k])), stimulus: { version: STIM_VERSION, seed, levels: [0, 1, 2].map(i => ({ level: i, overDeg: [0, cfg.level1Deg, cfg.level2Deg][i], density: levelDensity(i) })), pattern: `wheel_${cfg.direction}_low_grid（ホイール上部・格子・点少なめ・${cfg.direction === 'fall' ? '前に倒れる向き：点は手前へ近づき、画面では下から上へ流れる' : '起き上がる向き：点は奥へ遠ざかり、画面では上から下へ流れる'}）`, ...stimCfg(), direction: cfg.direction, omegaDegS: omega(), movingOpacity: cfg.movingOpacity, idleOpacity: cfg.idleOpacity, fit },
     judge: { h: '推定法②：頭の前傾（顔の向き＋スマホの傾き、重力基準、下向きが＋、度）。posture-lab の headInclinationRaw と同じ関数', smoothing: '判定には hSmooth（直前 smoothSec 秒の中央値）を使う', imu },
     device: { userAgent: navigator.userAgent, ...osBrowser(), imuSource: imuSource(), platform: navigator.userAgentData?.platform ?? navigator.platform ?? null, model: deviceModel, language: navigator.language, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], devicePixelRatio, ...(sensorInfo ?? {}) },
@@ -469,6 +484,7 @@ async function main() {
   if (await recover()) return;
   let result = 'completed';
   try {
+    if (open) await askName();
     await consent();
     // 問題
     try { const j = async u => { const x = await fetch(u, { cache: 'no-cache' }); if (!x.ok) throw Error(`HTTP ${x.status}`); return x.json(); };
